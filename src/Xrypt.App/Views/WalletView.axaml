@@ -1,0 +1,815 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Xrypt.App.ViewModels"
+             xmlns:app="clr-namespace:Xrypt.App"
+             xmlns:conv="clr-namespace:Xrypt.App"
+             xmlns:c="clr-namespace:Xrypt.App.Controls"
+             xmlns:w="clr-namespace:Xrypt.App.Views.Wallet"
+             xmlns:v="clr-namespace:Xrypt.App.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1080" d:DesignHeight="714"
+             x:Class="Xrypt.App.Views.WalletView"
+             x:DataType="vm:WalletViewModel">
+
+    <UserControl.Styles>
+        <!-- List rows (history, addresses, contacts, coins): interactive glass with a quiet hover and a cyan spotlight
+             that follows the pointer across the row (see Controls/ReactiveFields.cs). -->
+        <Style Selector="Border.txRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="14,11"/>
+            <Setter Property="c:Spotlight.IsEnabled" Value="True"/>
+        </Style>
+        <Style Selector="Border.txRow:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}"/>
+        </Style>
+
+        <!-- The glass frame of the receive QR code: its blue glow brightens and its edge turns cyan under the pointer -->
+        <Style Selector="Border.qrPane">
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="CornerRadius" Value="28"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource ShadowQrPane}"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+                    <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.qrPane:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource QrPaneHoverEdge}"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource ShadowQrPaneHover}"/>
+        </Style>
+        <Style Selector="Border.txRow.open">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}"/>
+        </Style>
+        <Style Selector="Border.txIcon">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+
+        <!-- A whole row as one button (history), laid out like a plain row -->
+        <Style Selector="Button.rowButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="Button.rowButton /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.rowButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Window.motion Button.rowButton:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.995)"/>
+        </Style>
+
+        <!-- Small filter chips (history) -->
+        <Style Selector="RadioButton.chip">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="Chip" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusControl}" Padding="12,6"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                        <ContentPresenter Content="{TemplateBinding Content}" FontSize="12.5" FontWeight="SemiBold"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="RadioButton.chip:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        </Style>
+        <!-- The chosen chip: a blue edge (3:1 or more in both themes) on a soft blue tint, rather than a fill one shade off the others -->
+        <Style Selector="RadioButton.chip:checked">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        </Style>
+        <Style Selector="RadioButton.chip:focus-visible /template/ Border#Chip">
+            <Setter Property="BoxShadow" Value="{DynamicResource FocusRing}"/>
+        </Style>
+
+        <!-- The wallet switcher reads as a title, not a form field -->
+        <Style Selector="ComboBox.switcher">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="MinHeight" Value="44"/>
+        </Style>
+        <Style Selector="ComboBox.switcher:pointerover /template/ Border#Background">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}"/>
+        </Style>
+
+        <!-- The node label opens the connection details. -->
+        <Style Selector="Button.pillButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.pillButton /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.pillButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+        </Style>
+        <Style Selector="Button.pillButton:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="{DynamicResource FocusRing}"/>
+        </Style>
+
+        <!-- The compact header, for a window under 680 px high (WalletView.axaml.cs sets the class, the paddings and the amount
+             sizes): the balance and its status labels share one line, the label is left out (the balance keeps
+             its accessible name), and the sync bar and the rows around it tighten. Above that height nothing here applies. -->
+        <Style Selector="Grid#BalanceArea > StackPanel#BalanceBlock">
+            <Setter Property="Grid.ColumnSpan" Value="4"/>
+        </Style>
+        <Style Selector="Grid#BalanceArea > WrapPanel#BalanceBadges">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.ColumnSpan" Value="4"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+        </Style>
+        <Style Selector="Grid#WalletRoot.compact Grid#BalanceArea > StackPanel#BalanceBlock">
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Grid#WalletRoot.compact Grid#BalanceArea > WrapPanel#BalanceBadges">
+            <Setter Property="Grid.Row" Value="0"/>
+            <Setter Property="Grid.Column" Value="2"/>
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+            <Setter Property="Margin" Value="14,0,0,0"/>
+            <Setter Property="MaxWidth" Value="420"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Grid#WalletRoot.compact TextBlock.balanceCaption">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Grid#WalletRoot.compact ProgressBar">
+            <Setter Property="MinHeight" Value="2"/>
+        </Style>
+        <Style Selector="Grid#WalletRoot.compact ComboBox.switcher">
+            <Setter Property="MinHeight" Value="36"/>
+        </Style>
+
+        <!-- Initials avatar (contacts): a translucent tint of the contact hue, set in the row (Controls/HueTint.cs) -->
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="CornerRadius" Value="19"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        </Style>
+        <Style Selector="Border.avatar > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- The value in a currency once its rate is older than 10 minutes -->
+        <Style Selector="TextBlock.muted.stale">
+            <Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
+        </Style>
+
+        <!-- Section header inside a tab card -->
+        <Style Selector="StackPanel.toolHeader">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Spacing" Value="10"/>
+        </Style>
+
+        <!-- The idle lock countdown: at the bottom of the screen, and at the top while the send review or Manage is open.
+             Send now sits near the end of the review, so its scrolled place is never under the top strip, and closing the
+             countdown with a double click cannot uncover it under the pointer. -->
+        <Style Selector="Border.lockCountdown">
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+        <Style Selector="Border.lockCountdown.overReview, Border.lockCountdown.overManage">
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="WalletRoot" Margin="28,14,28,22" RowDefinitions="Auto,Auto,*">
+
+        <!-- ================= Wallet bar, balance, node sync ================= -->
+        <Border x:Name="HeaderCard" Grid.Row="0" Classes="card" app:Entrance.Rise="0" Padding="20,12,22,18">
+            <StackPanel x:Name="HeaderStack" Spacing="12">
+                <!-- Wallet switcher, add, manage · network · refresh, lock -->
+                <Grid x:Name="WalletBar" ColumnDefinitions="Auto,Auto,*,Auto">
+                    <ComboBox Grid.Column="0" Classes="switcher" x:Name="Switcher" MinWidth="120" MaxWidth="360"
+                              AutomationProperties.AutomationId="Wallet.Switcher" AutomationProperties.Name="Wallet"
+                              ToolTip.Tip="Change wallet"
+                              ItemsSource="{Binding Profile.Wallets}" SelectedItem="{Binding Profile.SelectedWallet}">
+                        <ComboBox.Styles>
+                            <!-- Each item is announced (and found by UI Automation) by the wallet name -->
+                            <Style Selector="ComboBoxItem" x:DataType="vm:WalletChoice">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                            </Style>
+                        </ComboBox.Styles>
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WalletChoice">
+                                <!-- A grid rather than a row, so the name gets the remaining width and a long one is trimmed -->
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Border Width="30" Height="30" CornerRadius="9" Margin="0,0,11,0" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                                        <c:Icon Data="{StaticResource IconWallet}" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Subtitle}" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                        <ComboBox.SelectionBoxItemTemplate>
+                            <DataTemplate x:DataType="vm:WalletChoice">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Border Width="30" Height="30" CornerRadius="9" Margin="0,0,11,0" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                                        <c:Icon Data="{StaticResource IconWallet}" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding BarSubtitle}" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
+                    </ComboBox>
+                    <StackPanel x:Name="BarActions" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <Button Classes="ghost icon" AutomationProperties.AutomationId="Wallet.Add" AutomationProperties.Name="Add a wallet"
+                                Command="{Binding Profile.AddWalletCommand}" ToolTip.Tip="Create, restore or import a wallet">
+                            <c:Icon Data="{StaticResource IconPlus}"/>
+                        </Button>
+                        <Button Classes="ghost" AutomationProperties.AutomationId="Wallet.Manage" AutomationProperties.Name="Manage wallet"
+                                Command="{Binding OpenManageCommand}" ToolTip.Tip="Manage accounts, nodes, keys and backups">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <c:Icon Data="{StaticResource IconSettings}" Width="16" Height="16"/>
+                                <TextBlock x:Name="ManageLabel" Text="Manage"/>
+                            </StackPanel>
+                        </Button>
+                        <!-- Accounts: separate balances within one wallet (shown once there are several) -->
+                        <ComboBox AutomationProperties.AutomationId="Wallet.Account" AutomationProperties.Name="Account"
+                                  IsVisible="{Binding HasSeveralAccounts}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" IsEnabled="{Binding !Sending}"
+                                  MinHeight="32" MaxWidth="220" Padding="12,3" FontSize="12.5" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip.Tip="Account">
+                            <ComboBox.Styles>
+                                <Style Selector="ComboBoxItem" x:DataType="vm:AccountChoice">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                </Style>
+                            </ComboBox.Styles>
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AccountChoice">
+                                    <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel x:Name="BarBadges" Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <!-- Route badge: how this wallet reaches its node (Tor, a proxy, or directly) -->
+                        <Border Classes="pill success" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.RouteBadge"
+                                IsVisible="{Binding RouteIsPrivate}" Classes.warning="{Binding RouteDown}" ToolTip.Tip="{Binding RouteTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <!-- No color of its own; the badge class sets it (green when up, amber while reconnecting) -->
+                                <c:Icon Data="{StaticResource IconOnion}" Width="12" Height="12" StrokeThickness="2" VerticalAlignment="Center"
+                                        AutomationProperties.AutomationId="Wallet.RouteOnion" IsVisible="{Binding RouteIsTor}"/>
+                                <TextBlock AutomationProperties.AutomationId="Wallet.RouteText" Text="{Binding RouteText}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="pill" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.RouteDirect"
+                                IsVisible="{Binding RouteIsPublic}" ToolTip.Tip="{Binding RouteTip}">
+                            <TextBlock Text="{Binding RouteText}"/>
+                        </Border>
+                        <!-- How the connection to the node is protected (pinned https, an .onion address, plain http and the rest); a press
+                             explains it and links to Manage, Name & node -->
+                        <Button x:Name="ProtectionButton" Classes="pillButton" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.NodePill"
+                                AutomationProperties.Name="{Binding NodeProtectionNow.Name}" IsVisible="{Binding NodeProtectionNow.Visible}">
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                    <StackPanel Spacing="10" MaxWidth="380" AutomationProperties.AutomationId="Wallet.NodePill.Flyout">
+                                        <TextBlock Classes="helpDetail" TextWrapping="Wrap" AutomationProperties.AutomationId="Wallet.NodePill.Explanation"
+                                                   Text="{Binding NodeProtectionNow.Explanation}"/>
+                                        <Button x:Name="ProtectionManage" Classes="link" HorizontalAlignment="Left" Command="{Binding OpenManageCommand}"
+                                                AutomationProperties.AutomationId="Wallet.NodePill.Manage" AutomationProperties.Name="Open Manage, Name and node">
+                                            <TextBlock Text="Manage wallet"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                            <Border Classes="pill" Classes.success="{Binding NodeProtectionNow.Good}" Classes.info="{Binding NodeProtectionNow.Info}"
+                                    Classes.warning="{Binding NodeProtectionNow.Warns}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock AutomationProperties.AutomationId="Wallet.NodePill.Text" Text="{Binding NodeProtectionNow.Text}"/>
+                                    <c:Icon Data="{StaticResource IconChevronDown}" Width="12" Height="12" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <!-- Network badge, so a mainnet wallet with real money is never mistaken for a test one -->
+                        <Border Classes="pill info" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderStrong}" Padding="12,2,4,2" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.NetworkBadge" IsVisible="{Binding !IsMainnetWallet}">
+                            <TextBlock Text="{Binding NetworkLabel}"/>
+                        </Border>
+                        <Border Classes="pill danger" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderStrong}" Padding="12,2,4,2" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.MainnetBadge" IsVisible="{Binding IsMainnetWallet}">
+                            <TextBlock Text="Mainnet"/>
+                        </Border>
+                        <Border Classes="pill warning" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.WatchOnlyBadge" IsVisible="{Binding IsViewOnly}"
+                                ToolTip.Tip="Watch-only wallets can track incoming payments but cannot spend.">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <c:Icon Data="{StaticResource IconEye}" Width="12" Height="12" StrokeThickness="2.2" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Watch-only"/>
+                            </StackPanel>
+                        </Border>
+                        <Button Classes="icon" AutomationProperties.AutomationId="Wallet.Refresh" AutomationProperties.Name="{Binding RefreshName}" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanRefresh}"
+                                ToolTip.Tip="{Binding RefreshTip}">
+                            <c:Icon Data="{StaticResource IconRefresh}" Classes.spin="{Binding RefreshCommand.IsRunning}"/>
+                        </Button>
+                        <Button Classes="icon" Width="40" Height="40" AutomationProperties.AutomationId="Wallet.Lock" AutomationProperties.Name="Lock" Command="{Binding LockCommand}"
+                                ToolTip.Tip="Lock all wallets and shred temporary files (Ctrl+L)">
+                            <c:Icon Data="{StaticResource IconLock}" Width="17" Height="17"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- The balance block sits in the middle of the card and holds only the label, the amount with its eye,
+                     and below it the value in a currency (Settings > Network & privacy > Price rates) -->
+                <Grid x:Name="BalanceArea" ColumnDefinitions="*,Auto,Auto,*" RowDefinitions="Auto,Auto">
+                <StackPanel x:Name="BalanceBlock" Spacing="4" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding BalanceLabel}" Classes="eyebrow balanceCaption" HorizontalAlignment="Center"/>
+                    <StackPanel x:Name="AmountRow" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                        <!-- NamedTextBlock, because a plain TextBlock built from Runs has no accessible name in Avalonia -->
+                        <!-- The balance: light whole numerals, a smaller fraction in bright blue, and its last eight decimals dimmed -->
+                        <c:NamedTextBlock x:Name="BalanceText" AutomationProperties.AutomationId="Wallet.Balance" AutomationProperties.Name="{Binding BalanceDisplay}" FontSize="46" FontWeight="Light" LetterSpacing="-1" VerticalAlignment="Bottom">
+                            <Run Text="{Binding BalanceWhole}"/><Run Text="{Binding BalanceFractionHead}" FontSize="27" Foreground="{DynamicResource ArcBrightBrush}"/><Run Text="{Binding BalanceFractionTail}" FontSize="27" Foreground="{DynamicResource TextTertiary}"/>
+                        </c:NamedTextBlock>
+                        <TextBlock Text="XMR" Classes="mono" FontSize="13" VerticalAlignment="Bottom"
+                                   Margin="0,0,0,10" Foreground="{DynamicResource TextSecondary}"/>
+                        <Button Classes="ghost icon" VerticalAlignment="Bottom" Margin="0,0,0,3"
+                                AutomationProperties.AutomationId="Wallet.HideBalances" AutomationProperties.Name="Show or hide amounts" Command="{Binding ToggleBalancesCommand}" ToolTip.Tip="Show or hide amounts (Ctrl+H)">
+                            <Panel>
+                                <c:Icon Data="{StaticResource IconEye}" IsVisible="{Binding !HideBalances}"/>
+                                <c:Icon Data="{StaticResource IconEyeOff}" IsVisible="{Binding HideBalances}"/>
+                            </Panel>
+                        </Button>
+                    </StackPanel>
+                    <!-- "Roughly 2,615.19 CAD" with the approximation sign: collapsed until a usable rate exists,
+                         dimmed once older than 10 minutes, and hidden with the eye. Its name and tooltip give its
+                         source and age. -->
+                    <Panel x:Name="FiatRow" HorizontalAlignment="Center" IsVisible="{Binding ShowFiatText}" AutomationProperties.AutomationId="Wallet.Fiat">
+                        <c:NamedTextBlock AutomationProperties.AutomationId="Wallet.FiatText" AutomationProperties.Name="{Binding FiatName}" Text="{Binding FiatText}"
+                                          Classes="muted" Classes.stale="{Binding FiatStale}" FontSize="14" LineHeight="20" HorizontalAlignment="Center"
+                                          TextWrapping="NoWrap" Background="Transparent" ToolTip.Tip="{Binding FiatSource}"/>
+                    </Panel>
+                </StackPanel>
+
+                <!-- Maturing and frozen amounts. Spendable funds are shown in Coins. -->
+                <WrapPanel x:Name="BalanceBadges" Orientation="Horizontal" HorizontalAlignment="Center">
+                    <WrapPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                            <Binding Path="HasLocked"/>
+                            <Binding Path="HasFrozen"/>
+                        </MultiBinding>
+                    </WrapPanel.IsVisible>
+                    <Border Classes="pill warning" Margin="4,0" IsVisible="{Binding HasLocked}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <c:Icon Data="{StaticResource IconClock}" Width="12" Height="12" StrokeThickness="2.2" VerticalAlignment="Center"/>
+                            <TextBlock AutomationProperties.AutomationId="Wallet.Maturing" Text="{Binding LockedDisplay}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="pill info" Margin="4,0" IsVisible="{Binding HasFrozen}"
+                            ToolTip.Tip="Frozen coins are excluded from this balance. Unfreeze them in Coins to spend them.">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <c:Icon Data="{StaticResource IconSnow}" Width="12" Height="12" StrokeThickness="2.2" VerticalAlignment="Center"/>
+                            <TextBlock AutomationProperties.AutomationId="Wallet.Frozen" Text="{Binding FrozenDisplay}"/>
+                        </StackPanel>
+                    </Border>
+                </WrapPanel>
+                </Grid>
+
+                <!-- Node sync tracker -->
+                <StackPanel x:Name="SyncStack" Spacing="8">
+                    <!-- The sync line is centered; the label stays at the right edge and the bar spans the full width -->
+                    <Grid ColumnDefinitions="*,Auto,*">
+                        <Grid Grid.Column="1" x:Name="SyncLine" ColumnDefinitions="Auto,*" HorizontalAlignment="Center" MaxWidth="640">
+                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" VerticalAlignment="Center"
+                                     Classes.pulse="{Binding !IsSynced}"
+                                     Fill="{Binding IsSynced, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                            <TextBlock Grid.Column="1" Classes="mono" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextSecondary}" AutomationProperties.AutomationId="Wallet.SyncText"
+                                       Text="{Binding SyncText}" ToolTip.Tip="{Binding SyncText}"/>
+                        </Grid>
+                        <TextBlock Grid.Column="2" Classes="eyebrow" HorizontalAlignment="Right" VerticalAlignment="Center" Text="NODE SYNC"/>
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding SyncProgress}" Classes.synced="{Binding IsSynced}"/>
+
+                    <!-- A long catch-up from the restore height, where Remember sync progress would resume from where the scan ended -->
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding ShowKeepSyncHint}" AutomationProperties.AutomationId="Wallet.KeepSyncHint">
+                        <c:Icon Grid.Column="0" Data="{StaticResource IconClock}" Width="13" Height="13" Margin="0,0,8,0" VerticalAlignment="Center"
+                                Foreground="{DynamicResource TextTertiary}"/>
+                        <TextBlock Grid.Column="1" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="Wallet.KeepSyncHint.Text"
+                                   Text="Scanning from the restore height. To resume where you left off, enable Remember sync progress in Security settings."/>
+                        <Button Grid.Column="2" Classes="link" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding OpenSettingsCommand}"
+                                AutomationProperties.AutomationId="Wallet.KeepSyncHint.Settings" AutomationProperties.Name="Open Settings">
+                            <TextBlock Text="Open Settings"/>
+                        </Button>
+                        <Button Grid.Column="3" Classes="ghost icon" Margin="4,-4,-6,-4" VerticalAlignment="Center" Command="{Binding DismissKeepSyncHintCommand}"
+                                AutomationProperties.AutomationId="Wallet.KeepSyncHint.Dismiss" AutomationProperties.Name="Do not show this again"
+                                ToolTip.Tip="Do not show this again">
+                            <c:Icon Data="{StaticResource IconClose}" Width="13" Height="13"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ================= Notices: startup failure ================= -->
+        <StackPanel Grid.Row="1" app:Entrance.Rise="70">
+            <Border app:CloseButtons.Enabled="True" AutomationProperties.AutomationId="Wallet.StartupFailed" IsVisible="{Binding StartupFailed}" Margin="0,14,0,0" Classes="callout danger">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <c:Icon Grid.Column="0" Data="{StaticResource IconWarning}" Foreground="{DynamicResource DangerBrush}"
+                            VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextOnDanger}" Margin="0,0,12,0"
+                               AutomationProperties.AutomationId="Wallet.StartupError" Text="{Binding Status}"/>
+                    <Button Grid.Column="2" Content="Open Settings" Command="{Binding OpenSettingsCommand}"
+                            VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button Grid.Column="3" Content="Retry" Classes="accent" AutomationProperties.AutomationId="Wallet.Retry" Command="{Binding RetryStartupCommand}"
+                            VerticalAlignment="Center" IsVisible="{Binding !IsSecureWallet}"/>
+                </Grid>
+            </Border>
+            <!-- The node stopped answering and the wallet switched to a backup node (or none answered); closable -->
+            <Border app:CloseButtons.Enabled="True" AutomationProperties.AutomationId="Wallet.NodeSwitched" Margin="0,14,0,0" Classes="callout"
+                    IsVisible="{Binding NodeSwitchNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <Grid ColumnDefinitions="Auto,*">
+                    <c:Icon Grid.Column="0" Data="{StaticResource IconNode}" Foreground="{DynamicResource InfoBrush}" VerticalAlignment="Top" Margin="0,1,12,0"/>
+                    <TextBlock Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.AutomationId="Wallet.NodeSwitched.Text"
+                               AutomationProperties.LiveSetting="Polite" Text="{Binding NodeSwitchNotice}"/>
+                </Grid>
+            </Border>
+            <!-- The node of this wallet is not pinned yet: this start read its certificate and runs under it. Pin it, or use
+                 the node without checking; closing decides nothing and the offer returns at the next start -->
+            <Border app:CloseButtons.Enabled="True" AutomationProperties.AutomationId="Wallet.NodeCertOffer" Margin="0,14,0,0" Classes="callout"
+                    IsVisible="{Binding ShowNodeCertOffer}">
+                <Grid ColumnDefinitions="Auto,*">
+                    <c:Icon Grid.Column="0" Data="{StaticResource IconLock}" Foreground="{DynamicResource InfoBrush}" VerticalAlignment="Top" Margin="0,1,12,0"/>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock TextWrapping="Wrap" AutomationProperties.AutomationId="Wallet.NodeCertOffer.Text" AutomationProperties.LiveSetting="Polite"
+                                   Text="Unpinned certificate for this session"/>
+                        <TextBlock Classes="mono" FontSize="12" AutomationProperties.AutomationId="Wallet.NodeCertOffer.Fingerprint"
+                                   AutomationProperties.Name="SHA-256 fingerprint of the certificate" Text="{Binding NodeCertOfferFingerprint}"/>
+                        <TextBlock TextWrapping="Wrap" AutomationProperties.AutomationId="Wallet.NodeCertOffer.Advice" Text="{Binding NodeCertOfferAdvice}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsSecureWallet}">
+                            <Button Content="Pin this certificate" AutomationProperties.AutomationId="Wallet.NodeCertOffer.Pin" Command="{Binding PinSessionCertificateCommand}"/>
+                            <Button Content="Use without checking" AutomationProperties.AutomationId="Wallet.NodeCertOffer.Skip" Command="{Binding SkipSessionCertificateCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <!-- ================= Navigation and panels ================= -->
+        <TabControl x:Name="Tabs" AutomationProperties.AutomationId="Wallet.Tabs" Grid.Row="2" Classes="segmented" app:Entrance.Rise="140"
+                    Margin="0,16,0,0" Padding="0" IsEnabled="{Binding IsReady}" SelectedIndex="{Binding SelectedTab}">
+            <TabItem AutomationProperties.AutomationId="Wallet.Tab.Receive" AutomationProperties.Name="Receive">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon Classes="tabIcon" Data="{StaticResource IconReceive}" Width="16" Height="16"/>
+                        <TextBlock Classes="tabLabel" Text="Receive" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <w:ReceiveTab/>
+            </TabItem>
+            <TabItem AutomationProperties.AutomationId="Wallet.Tab.Send" AutomationProperties.Name="Send">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon Classes="tabIcon" Data="{StaticResource IconSend}" Width="16" Height="16"/>
+                        <TextBlock Classes="tabLabel" Text="Send" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <w:SendTab/>
+            </TabItem>
+            <TabItem AutomationProperties.AutomationId="Wallet.Tab.History" AutomationProperties.Name="History">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon Classes="tabIcon" Data="{StaticResource IconHistory}" Width="16" Height="16"/>
+                        <TextBlock Classes="tabLabel" Text="History" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <w:HistoryTab/>
+            </TabItem>
+            <TabItem AutomationProperties.AutomationId="Wallet.Tab.Contacts" AutomationProperties.Name="Contacts">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon Classes="tabIcon" Data="{StaticResource IconContacts}" Width="16" Height="16"/>
+                        <TextBlock Classes="tabLabel" Text="Contacts" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <w:ContactsTab/>
+            </TabItem>
+            <TabItem AutomationProperties.AutomationId="Wallet.Tab.Tools" AutomationProperties.Name="Tools">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon Classes="tabIcon" Data="{StaticResource IconTools}" Width="16" Height="16"/>
+                        <TextBlock Classes="tabLabel" Text="Tools" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <w:ToolsTab/>
+            </TabItem>
+            <TabItem AutomationProperties.AutomationId="Wallet.Tab.Coins" AutomationProperties.Name="Coins">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon Classes="tabIcon" Data="{StaticResource IconCoins}" Width="16" Height="16"/>
+                        <TextBlock Classes="tabLabel" Text="Coins" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <w:CoinsTab/>
+            </TabItem>
+        </TabControl>
+
+        <!-- ===== Send confirmation (Monero payments cannot be reversed, so they are always confirmed) ===== -->
+        <Border x:Name="ConfirmScrim" Grid.Row="0" Grid.RowSpan="3" Margin="-28,-14,-28,-22" AutomationProperties.AutomationId="SendConfirm" IsVisible="{Binding ShowSendConfirm}" Background="{DynamicResource Scrim}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Border x:Name="ConfirmSheet" Classes="card solid" Width="520" Padding="28,26" Margin="0,16" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel Spacing="16">
+                    <!-- What leaves the wallet, first and large (the exact total, fee included) -->
+                    <StackPanel Spacing="4" HorizontalAlignment="Center">
+                        <!-- The heading of the sheet: the focus lands here when the review opens (never on Send now), so a screen reader
+                             starts at the top, and Tab goes on in reading order. -->
+                        <c:NamedTextBlock x:Name="ConfirmHeading" Text="You are sending" Classes="muted" FontSize="13" HorizontalAlignment="Center"
+                                          Focusable="True" IsTabStop="False" AutomationProperties.AutomationId="SendConfirm.Heading"
+                                          AutomationProperties.Name="Review payment" AutomationProperties.HeadingLevel="1"/>
+                        <c:NamedTextBlock AutomationProperties.AutomationId="SendConfirm.BigTotal" Text="{Binding SendTotalText}" FontSize="34" FontWeight="Light" LetterSpacing="-0.6"
+                                          AutomationProperties.Name="{Binding SendTotalText, StringFormat='Total to pay: {0}'}"
+                                          HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock AutomationProperties.AutomationId="SendConfirm.From" Text="{Binding ConfirmFromText}" Classes="caption" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock AutomationProperties.AutomationId="SendConfirm.Summary" Text="{Binding SendSummary}" Classes="caption"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <!-- Bound to the captured values the prepared transaction pays, never to the live form fields. -->
+                    <Border Classes="inset" Padding="14,12" IsVisible="{Binding !ConfirmHasSeveral}">
+                        <StackPanel Spacing="5">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="RECIPIENT" Classes="eyebrow"/>
+                                <!-- An exact match with the address book, as in the form -->
+                                <c:ContactBadge AutomationProperties.AutomationId="SendConfirm.RecipientName" VerticalAlignment="Center"
+                                                ContactName="{Binding ConfirmRecipientName}" IsVisible="{Binding ConfirmRecipientName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                            <!-- The first and last six characters stand apart; the text is the whole address, for copying. A screen reader
+                                 reads it in full, in groups of four. -->
+                            <c:AddressText Classes="mono" FontSize="12.5" LineHeight="19" AutomationProperties.AutomationId="SendConfirm.Recipient" Address="{Binding ConfirmSendAddress}" TextWrapping="Wrap"
+                                           AutomationProperties.Name="{Binding ConfirmRecipientSpoken}" EndBrush="{DynamicResource IonBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="inset" Padding="14,12" IsVisible="{Binding ConfirmHasSeveral}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="RECIPIENTS" Classes="eyebrow"/>
+                            <ItemsControl AutomationProperties.AutomationId="SendConfirm.Recipients" ItemsSource="{Binding ConfirmLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ConfirmLine">
+                                        <Grid ColumnDefinitions="*,12,Auto" Margin="0,3">
+                                            <StackPanel Grid.Column="0" Spacing="1">
+                                                <c:ContactBadge ContactName="{Binding ContactName}" IsVisible="{Binding IsContact}" Margin="0,0,0,2"/>
+                                                <TextBlock Text="{Binding Who}" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding !IsContact}"/>
+                                                <c:AddressText Classes="mono" FontSize="11" Address="{Binding Address}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                                                               AutomationProperties.Name="{Binding SpokenAddress}" EndBrush="{DynamicResource IonBrush}"/>
+                                            </StackPanel>
+                                            <c:NamedTextBlock Grid.Column="2" Classes="mono" FontSize="13" Text="{Binding Amount}" VerticalAlignment="Top"
+                                                              AutomationProperties.Name="{Binding SpokenAmount}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- The addresses of your own at which the spent coins arrived (labels from the vault), as wallet-rpc names them -->
+                    <Border Classes="inset" Padding="14,12" IsVisible="{Binding HasConfirmCoins}" AutomationProperties.AutomationId="SendConfirm.Coins">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Source addresses" Classes="eyebrow"/>
+                            <ItemsControl AutomationProperties.AutomationId="SendConfirm.CoinSources" AutomationProperties.Name="Where the coins it spends arrived" ItemsSource="{Binding ConfirmCoinSources}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CoinSource">
+                                        <Grid ColumnDefinitions="*,12,Auto" Margin="0,1">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding CountText}" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="caption" TextWrapping="Wrap" AutomationProperties.AutomationId="SendConfirm.CoinsNote" Text="{Binding ConfirmCoinsNote}"
+                                       IsVisible="{Binding ConfirmCoinsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Exact cost: the transaction is already built but not broadcast, so this fee cannot change. -->
+                    <Border Classes="inset" Padding="16,14">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Amount" Classes="muted" AutomationProperties.AccessibilityView="Raw"/>
+                                <!-- The space a shorter amount gives up goes between its figure and its unit, so the
+                                     decimal points and the "XMR" line up. It is read out as the amount itself. -->
+                                <c:NamedTextBlock Grid.Column="1" Classes="mono" FontSize="14" HorizontalAlignment="Right" AutomationProperties.AutomationId="SendConfirm.Amount"
+                                                  AutomationProperties.Name="{Binding ConfirmAmountText, StringFormat='Amount: {0}'}">
+                                    <c:NamedTextBlock.Text>
+                                        <MultiBinding Converter="{x:Static c:AlignedAmount.Instance}">
+                                            <Binding Path="ConfirmAmountText"/>
+                                            <Binding Path="ConfirmAmountPad"/>
+                                        </MultiBinding>
+                                    </c:NamedTextBlock.Text>
+                                </c:NamedTextBlock>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Network fee" Classes="muted" AutomationProperties.AccessibilityView="Raw"/>
+                                <c:NamedTextBlock Grid.Column="1" Classes="mono" FontSize="14" HorizontalAlignment="Right" AutomationProperties.AutomationId="SendConfirm.Fee"
+                                                  AutomationProperties.Name="{Binding SendFeeText, StringFormat='Network fee: {0}'}">
+                                    <c:NamedTextBlock.Text>
+                                        <MultiBinding Converter="{x:Static c:AlignedAmount.Instance}">
+                                            <Binding Path="SendFeeText"/>
+                                            <Binding Path="ConfirmFeePad"/>
+                                        </MultiBinding>
+                                    </c:NamedTextBlock.Text>
+                                </c:NamedTextBlock>
+                            </Grid>
+                            <Rectangle Fill="{DynamicResource BorderSubtle}" Height="1"/>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Total" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
+                                <c:NamedTextBlock Grid.Column="1" Classes="mono" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" AutomationProperties.AutomationId="SendConfirm.Total"
+                                                  AutomationProperties.Name="{Binding SendTotalText, StringFormat='Total: {0}'}">
+                                    <c:NamedTextBlock.Text>
+                                        <MultiBinding Converter="{x:Static c:AlignedAmount.Instance}">
+                                            <Binding Path="SendTotalText"/>
+                                            <Binding Path="ConfirmTotalPad"/>
+                                        </MultiBinding>
+                                    </c:NamedTextBlock.Text>
+                                </c:NamedTextBlock>
+                            </Grid>
+                            <TextBlock Classes="caption" TextWrapping="Wrap" Text="The signed transaction includes this fee."/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- A request from a monero: link or the browser, which deserves a second look -->
+                    <Border app:CloseButtons.Enabled="True" Classes="callout" Padding="12,9" IsVisible="{Binding ConfirmRequestSource, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconLink}" Width="15" Height="15" Margin="0,1,9,0" VerticalAlignment="Top"/>
+                            <c:NamedTextBlock Grid.Column="1" AutomationProperties.AutomationId="SendConfirm.RequestSource" Text="{Binding ConfirmRequestSource}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding ConfirmRequestFromName}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- What the request wrote about itself, set apart under who says it and said to be unchecked (the same block as in the form) -->
+                    <Border app:CloseButtons.Enabled="True" Classes="callout" Padding="12,9" AutomationProperties.AutomationId="SendConfirm.RequestWordsCallout"
+                            IsVisible="{Binding ConfirmRequestWords, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Border Classes="requestQuote" AutomationProperties.AutomationId="SendConfirm.RequestQuote">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="quoteHead" AutomationProperties.AutomationId="SendConfirm.RequestSays" Text="{Binding ConfirmRequestSays}"/>
+                                <TextBlock Classes="quoteWords" AutomationProperties.AutomationId="SendConfirm.RequestWords" Text="{Binding ConfirmRequestQuote}"/>
+                                <TextBlock Classes="quoteTail" Text="Not checked by Xrypt"/>
+                            </StackPanel>
+                        </Border>
+                    </Border>
+
+                    <Border app:CloseButtons.Enabled="True" Classes="callout danger" AutomationProperties.AutomationId="SendConfirm.WarningCallout" IsVisible="{Binding ConfirmHasWarning}">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ConfirmRequestMention, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <c:Icon Grid.Column="0" Data="{StaticResource IconWarning}" Width="15" Height="15" Margin="0,1,9,0" VerticalAlignment="Top"
+                                        Foreground="{DynamicResource TextOnDanger}"/>
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextOnDanger}" AutomationProperties.AutomationId="SendConfirm.RequestMention" Text="{Binding ConfirmRequestMention}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ConfirmLookalike, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <c:Icon Grid.Column="0" Data="{StaticResource IconWarning}" Width="15" Height="15" Margin="0,1,9,0" VerticalAlignment="Top"
+                                        Foreground="{DynamicResource TextOnDanger}"/>
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextOnDanger}" AutomationProperties.AutomationId="SendConfirm.Lookalike" Text="{Binding ConfirmLookalike}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <!-- Each recipient that resembles a known address, next to it, with the differing characters highlighted -->
+                            <ItemsControl ItemsSource="{Binding ConfirmLookalikeComparisons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:LookalikeComparison">
+                                        <w:SimilarAddressPanel/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border app:CloseButtons.Enabled="True" Classes="callout danger" IsVisible="{Binding SendFeeWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconWarning}" Width="15" Height="15" Margin="0,1,9,0" VerticalAlignment="Top"
+                                    Foreground="{DynamicResource TextOnDanger}"/>
+                            <TextBlock Grid.Column="1" Foreground="{DynamicResource TextOnDanger}" AutomationProperties.AutomationId="SendConfirm.FeeWarning" Text="{Binding SendFeeWarning}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Coins that arrived at addresses with different labels, and who could link them (closable; returns with the next review) -->
+                    <Border app:CloseButtons.Enabled="True" Classes="callout" Padding="12,9" AutomationProperties.AutomationId="SendConfirm.CoinsLinked"
+                            IsVisible="{Binding ConfirmCoinsLinkNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconEye}" Width="15" Height="15" Margin="0,1,9,0" VerticalAlignment="Top"/>
+                            <TextBlock Grid.Column="1" AutomationProperties.AutomationId="SendConfirm.CoinsLinkNotice" Text="{Binding ConfirmCoinsLinkNotice}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Classes="callout warning" IsVisible="{Binding IntegratedWarningPending}"
+                            AutomationProperties.AutomationId="SendConfirm.Integrated">
+                        <StackPanel Spacing="8">
+                            <TextBlock Foreground="{DynamicResource TextOnWarning}" TextWrapping="Wrap"
+                                       Text="An integrated address includes a payment ID. Ask the recipient for a subaddress if possible."/>
+                            <Button HorizontalAlignment="Left" Content="Use integrated address" Command="{Binding AcknowledgeIntegratedCommand}"
+                                    AutomationProperties.AutomationId="SendConfirm.AcceptIntegrated"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border app:CloseButtons.Enabled="True" Classes="callout warning" AutomationProperties.AutomationId="SendConfirm.Irreversible">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}"
+                                    Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top"/>
+                            <TextBlock Grid.Column="1" Foreground="{DynamicResource TextOnWarning}"
+                                       Text="Check each address before sending. Monero payments are irreversible."/>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,10,*">
+                        <Button x:Name="ConfirmCancel" Grid.Column="0" Content="Cancel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                MinHeight="42" AutomationProperties.AutomationId="SendConfirm.Cancel" Command="{Binding CancelSendCommand}"/>
+                        <!-- Sending needs a click (mouse, touchpad, touchscreen or pen). The button never takes
+                             keyboard focus, so no key press, typed or faked, can send a payment. -->
+                        <Button x:Name="ConfirmSend" Grid.Column="2" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                MinHeight="42" AutomationProperties.AutomationId="SendConfirm.Send" AutomationProperties.Name="{Binding ConfirmSendName}"
+                                AutomationProperties.HelpText="Click Send now or use your screen reader’s activate command."
+                                Command="{Binding ConfirmSendCommand}"
+                                IsEnabled="{Binding CanSendReviewedPayment}" Focusable="False" IsTabStop="False">
+                            <TextBlock Text="Send now"/>
+                        </Button>
+                    </Grid>
+                    <!-- Two sentences on two lines; wrapped as one, the last word would end up alone on a line -->
+                    <c:NamedTextBlock Classes="caption" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                                      AutomationProperties.AutomationId="SendConfirm.Hint"
+                                      AutomationProperties.Name="Click Send now to confirm. Esc cancels.">
+                        <Run Text="Click Send now to confirm."/><LineBreak/><Run Text="Esc cancels."/>
+                    </c:NamedTextBlock>
+                </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Border>
+
+        <!-- ===== Manage wallet: name, node, accounts, backup, removal ===== -->
+        <Border x:Name="ManageScrim" Grid.Row="0" Grid.RowSpan="3" Margin="-28,-14,-28,-22" AutomationProperties.AutomationId="Manage" IsVisible="{Binding ShowManage}" Background="{DynamicResource Scrim}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <w:ManageSheet x:Name="ManageSheet" Margin="0,16" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ===== Export CSV: which rows and columns, then the question about a synced folder for the file ===== -->
+        <v:HistoryExportSheet Grid.Row="0" Grid.RowSpan="3" Margin="-28,-14,-28,-22" DataContext="{Binding ExportSheet}"/>
+        <v:SyncedFolderSheet Grid.Row="0" Grid.RowSpan="3" Margin="-28,-14,-28,-22" DataContext="{Binding HistorySync}"/>
+
+        <!-- ===== Idle lock countdown, so the wallet never disappears while being read. It comes after the two sheets, so it
+             shows and takes clicks over them too, and over a sheet it sits at the top (styles: Border.lockCountdown). ===== -->
+        <Border app:CloseButtons.Enabled="True" Grid.Row="0" Grid.RowSpan="3" IsVisible="{Binding Profile.LockImminent}"
+                Classes="callout warning lockCountdown" Classes.overReview="{Binding ShowSendConfirm}" Classes.overManage="{Binding ShowManage}"
+                AutomationProperties.AutomationId="Wallet.LockCountdown" Background="{DynamicResource SurfaceSolid}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:Icon Grid.Column="0" Data="{StaticResource IconLock}" Foreground="{DynamicResource WarningBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextOnWarning}" Text="{Binding Profile.LockCountdownText}"
+                           AutomationProperties.AutomationId="Wallet.LockCountdownText" AutomationProperties.LiveSetting="Off"/>
+                <!-- What a screen reader announces: the same words, but changed at 30, 15, 10, 5, 3 and 1 seconds only,
+                     since the text above changes every second. It lies over that text and draws nothing. -->
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" Text="{Binding Profile.LockCountdownAnnouncement}"
+                           AutomationProperties.AutomationId="Wallet.LockCountdownAnnouncement" AutomationProperties.LiveSetting="Polite"/>
+                <Button Grid.Column="2" Content="Keep it unlocked" Classes="accent" AutomationProperties.AutomationId="Wallet.StayUnlocked" Command="{Binding Profile.StayUnlockedCommand}"/>
+            </Grid>
+        </Border>
+
+        <!-- ===== Toast: copy and export feedback on whichever tab is open. It sits at the bottom left, because the
+             copy buttons and the addresses just copied are to the right and in the middle, and a toast over them would
+             hide what was copied. ===== -->
+        <Border x:Name="Toast" Grid.Row="0" Grid.RowSpan="3" Classes="toast" IsVisible="False" IsHitTestVisible="False"
+                AutomationProperties.AutomationId="Wallet.Toast" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+                <c:Icon x:Name="ToastOk" Data="{StaticResource IconCheck}" Width="15" Height="15" StrokeThickness="2.4"
+                        Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center"/>
+                <c:Icon x:Name="ToastProblem" Data="{StaticResource IconWarning}" Width="15" Height="15"
+                        Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" IsVisible="False"/>
+                <!-- Wrap long file paths and contact names in the toast. -->
+                <TextBlock x:Name="ToastText" VerticalAlignment="Center" FontSize="12.5" TextWrapping="Wrap" MaxWidth="560" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

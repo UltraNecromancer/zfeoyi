@@ -1,0 +1,11 @@
+# id version sha512 (base64, of the .nupkg as NuGet stores it). Refreshed by tools/runtime-packs.sh update
+# when the SDK in global.json changes; checked after every publish (see RELEASE.md).
+microsoft.net.illink.tasks 10.0.15 q/cuZxi8XPwa4dpK+7y9t3KoL7T6qQZUtIqqN96YKx1Kcgr/bhD0K3U+OaLlrWVn6R23UrsEr8FARqKYVuE3Zg==
+microsoft.netcore.app.host.linux-x64 10.0.15 u2aoKAq4ibayYLDoa48qERtNo6bQZxVNr+DCj9PSa25nsXBVzbNxnyRbQWcZrdAGXe9j849vTxhqBlKhrzUrTA==
+microsoft.netcore.app.host.osx-arm64 10.0.15 J8TsmON3LmqJhoazQ3ru6DcD3XMOvVT2uMCDRjoDYwIbgFOgTyJKDffJwUMhOJ9TA+UGvrXBMF08og/yC5BCgQ==
+microsoft.netcore.app.host.osx-x64 10.0.15 n9c7GRq+Zv91X8FMul/ZG+jlI/sN7ibL2S3DREQPeR9X54NOHZTWxY2tJX8Ik6Vc9sYTNAhsazFQVbhXyK+W9Q==
+microsoft.netcore.app.host.win-x64 10.0.15 V8gSxJdJ3p167B4PbNNJyTckE89iv74T4adJmX1V3d+Ko8HmXVLZxCoYJeNjO5mER9wmG83OVoFzKGGwPe772A==
+microsoft.netcore.app.runtime.linux-x64 10.0.15 Ak6y3EEqwNT/ZL5WEAoGbjxju8MisXpnRxYRynRifotaKEadhhWk5/z2KTvNbnRyAvMqrbN21TSnJY4NxZShxQ==
+microsoft.netcore.app.runtime.osx-arm64 10.0.15 UDRfvR+u0bf/7cn/gbFxOG+2Py6pAGXHBK4p//mrEGJopfTQ6cohTPL7LCcXdyaaOSMw0ggYfUwKh5EyjzTQmg==
+microsoft.netcore.app.runtime.osx-x64 10.0.15 9C7IqzWTJkodw5bK4G+3XGCkwDeaTkG/sB5eNoFeOE5CdUDr40M+wykO5JcMr6iHaX1ilVoHxj6u6bRJAL7jTQ==
+microsoft.netcore.app.runtime.win-x64 10.0.15 MEGAkRGHrAXYA2t/Lo0mDxH+/O5NLqgWTcVh70iOZJTpoOCL/jKfOgDqYoDi3W9WcnviL4DhMl+5lWC8cxttSw==

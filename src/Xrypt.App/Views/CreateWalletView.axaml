@@ -1,0 +1,470 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Xrypt.App.ViewModels"
+             xmlns:app="clr-namespace:Xrypt.App"
+             xmlns:conv="clr-namespace:Xrypt.App"
+             xmlns:c="clr-namespace:Xrypt.App.Controls"
+             xmlns:v="clr-namespace:Xrypt.App.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1080" d:DesignHeight="714"
+             x:Class="Xrypt.App.Views.CreateWalletView"
+             x:DataType="vm:CreateWalletViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.seedWord">
+            <Setter Property="Background" Value="{DynamicResource InsetBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Margin" Value="4"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Root grid, so the overlays can sit above the form -->
+    <Grid>
+        <ScrollViewer>
+            <StackPanel MaxWidth="760" Margin="28,26,28,36" Spacing="16" HorizontalAlignment="Center">
+
+                <StackPanel Spacing="6" app:Entrance.Rise="0">
+                    <TextBlock Text="Set up your vault" Classes="h1" TextWrapping="Wrap"/>
+                    <c:HelpNote InfoId="Create.Header.Info" Title="Set up your vault" Summary="Your vault password protects the seed on this computer."
+                                Detail="Monero generates the seed. Xrypt derives a key from your password using Argon2id and encrypts the seed with AES-256-GCM."/>
+                </StackPanel>
+
+                <!-- A test network, stated before anything else so nobody pays real Monero into it -->
+                <Border AutomationProperties.AutomationId="Create.TestNetwork" Classes="callout warning" IsVisible="{Binding OnTestNetwork}" app:CloseButtons.Enabled="True">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <c:Icon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock AutomationProperties.AutomationId="Create.TestNetworkTitle" Text="{Binding TestNetworkTitle}" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}"/>
+                            <TextBlock Foreground="{DynamicResource TextOnWarning}" TextWrapping="Wrap" Text="{Binding TestNetworkText}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+
+                <Border app:CloseButtons.Enabled="True" AutomationProperties.AutomationId="Create.MainnetWarning" Classes="callout danger" IsVisible="{Binding IsMainnet}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <c:Icon Data="{StaticResource IconWarning}" Foreground="{DynamicResource DangerBrush}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Mainnet uses real funds" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}"/>
+                            <TextBlock Foreground="{DynamicResource TextOnDanger}"
+                                       Text="Payments are irreversible. Xrypt is unaudited beta software. Back up your seed and try Stagenet or Testnet first."/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border app:CloseButtons.Enabled="True" AutomationProperties.AutomationId="Create.TestChainNotice" Classes="callout" IsVisible="{Binding IsLocalTestChain}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <c:Icon Data="{StaticResource IconNode}" Foreground="{DynamicResource InfoBrush}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Local test chain (regtest)" FontWeight="Bold" Foreground="{DynamicResource InfoBrush}"/>
+                            <TextBlock Text="Regtest coins have no value. Keep Mainnet selected for the correct address format."/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ============ 1 · Network and node ============ -->
+                <Border Classes="section" IsEnabled="{Binding !Busy}" app:Entrance.Rise="70">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,12,*">
+                            <Border Classes="step"><TextBlock Text="1"/></Border>
+                            <TextBlock Grid.Column="2" Text="Network &amp; node" Classes="h2" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,10,*">
+                            <ComboBox Grid.Column="0" AutomationProperties.AutomationId="Create.Network" AutomationProperties.Name="Network" SelectedIndex="{Binding NetworkIndex}" Width="140">
+                                <ComboBoxItem>Mainnet</ComboBoxItem>
+                                <ComboBoxItem>Stagenet</ComboBoxItem>
+                                <ComboBoxItem>Testnet</ComboBoxItem>
+                            </ComboBox>
+                            <TextBox Grid.Column="2" Classes="mono" FontSize="13" AutomationProperties.AutomationId="Create.Daemon" AutomationProperties.Name="Node address" Text="{Binding DaemonAddress}" PlaceholderText="http://host:port"/>
+                        </Grid>
+                        <c:NodeComboBox x:CompileBindings="False" HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="Create.PresetNodes" AutomationProperties.Name="Public nodes" ItemsSource="{Binding PresetNodes}" SelectedItem="{Binding SelectedPreset}"
+                                  PlaceholderText="Or choose a public node…"/>
+                        <Border app:CloseButtons.Enabled="True" Classes="callout warning" AutomationProperties.AutomationId="Create.PlainHttpNote" IsVisible="{Binding ShowPlainHttpNote}">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <c:Icon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextOnWarning}" TextWrapping="Wrap" AutomationProperties.AutomationId="Create.PlainHttpNote.Text"
+                                           Text="{x:Static vm:NodeProtectionView.PlainHttpNote}"/>
+                            </Grid>
+                        </Border>
+                        <c:HelpNote InfoId="Create.Node.Info" Title="the node you choose" Summary="For more privacy, use your own node."
+                                    Detail="Public nodes can see the transactions you broadcast. Direct connections also reveal your IP address to the node."/>
+                        <Separator Margin="0,2" IsVisible="{Binding Route.Offered}"/>
+                        <v:RouteChoicePanel DataContext="{Binding Route}" AutomationProperties.AutomationId="Create.Route"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ 2 · Recovery seed ============ -->
+                <Border Classes="section" IsEnabled="{Binding !Busy}" app:Entrance.Rise="140">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,12,*">
+                            <Border Classes="step"><TextBlock Text="2"/></Border>
+                            <TextBlock Grid.Column="2" Text="Recovery seed" Classes="h2" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="22">
+                            <RadioButton GroupName="RealMode" AutomationProperties.AutomationId="Create.Mode.New" Content="Create a new wallet" IsChecked="{Binding CreateNewReal, Mode=TwoWay}"/>
+                            <RadioButton GroupName="RealMode" AutomationProperties.AutomationId="Create.Mode.Import" Content="Use a seed I already have"/>
+                        </StackPanel>
+
+                        <!-- Create -->
+                        <StackPanel Spacing="12" IsVisible="{Binding CreateNewReal}">
+                            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !RealSeedGenerated}">
+                                <Button AutomationProperties.AutomationId="Create.GenerateSeed" AutomationProperties.Name="Create my seed" Command="{Binding GenerateRealSeedCommand}" IsEnabled="{Binding !Busy}"
+                                        IsVisible="{Binding !RealSeedGenerated}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <c:Icon Data="{StaticResource IconKey}" Width="16" Height="16"/>
+                                        <TextBlock Text="Create my seed"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock AutomationProperties.AutomationId="Create.GeneratingSeed" Classes="caption" Text="Creating&#x2026;" VerticalAlignment="Center"
+                                           IsVisible="{Binding GenerateRealSeedCommand.IsRunning}"/>
+                            </StackPanel>
+
+                            <StackPanel x:Name="SeedPanel" Spacing="12" IsVisible="{Binding RealSeedOnScreen}">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Write down all 25 words in order" Classes="eyebrow" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                        <Border Classes="pill success" AutomationProperties.AutomationId="Create.BackupSaved" IsVisible="{Binding RealBackedUp}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <c:Icon Data="{StaticResource IconDownload}" Width="12" Height="12" StrokeThickness="2.2"
+                                                        Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Backup file saved"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Classes="pill success" AutomationProperties.AutomationId="Create.SeedVerified" IsVisible="{Binding RealVerified}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <c:Icon Data="{StaticResource IconCheck}" Width="12" Height="12" StrokeThickness="2.4"
+                                                        Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Backup checked"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsControl AutomationProperties.AutomationId="Create.SeedWords" AutomationProperties.Name="Recovery seed words" ItemsSource="{Binding RealSeedWords}" x:CompileBindings="False" Margin="-4,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="5"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Classes="seedWord">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Number}" Classes="mono" FontSize="11"
+                                                               Foreground="{DynamicResource TextTertiary}" MinWidth="16" TextAlignment="Right"
+                                                               VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Word}" Classes="mono" FontSize="13" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border app:CloseButtons.Enabled="True" Classes="callout warning">
+                                    <TextBlock Foreground="{DynamicResource TextOnWarning}"
+                                               Text="Keep your seed offline on paper or steel. Anyone with the seed can spend your funds. If you lose both the vault and your backup, you lose access. Avoid screenshots."/>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="accent" AutomationProperties.AutomationId="Create.OpenVerify" AutomationProperties.Name="Verify my backup" Command="{Binding OpenVerifyCommand}"
+                                            IsVisible="{Binding !RealVerified}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <c:Icon Data="{StaticResource IconCheck}" Width="16" Height="16"/>
+                                            <TextBlock Text="Verify my backup"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button AutomationProperties.AutomationId="Create.SaveBackup" AutomationProperties.Name="Save backup file" Command="{Binding DownloadRealBackupCommand}"
+                                            ToolTip.Tip="Save as plain text. Keep the file offline and delete extra copies.">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <c:Icon Data="{StaticResource IconDownload}" Width="16" Height="16"/>
+                                            <TextBlock Text="Save backup file"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button AutomationProperties.AutomationId="Create.SaveEncryptedBackup" AutomationProperties.Name="Save encrypted backup" Command="{Binding SaveEncryptedBackupCommand}"
+                                            ToolTip.Tip="Encrypt the backup with a passphrase before saving.">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <c:Icon Data="{StaticResource IconShield}" Width="16" Height="16"/>
+                                            <TextBlock Text="Save encrypted backup"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                                <Border app:CloseButtons.Enabled="True" Classes="callout success" AutomationProperties.AutomationId="Create.BackupNotice"
+                                        IsVisible="{Binding BackupNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock AutomationProperties.AutomationId="Create.BackupNotice.Text" Text="{Binding BackupNotice}"/>
+                                </Border>
+                                <c:HelpNote InfoId="Create.SaveBackup.Info" Title="Save backup file" Summary="Save backup file exports the seed as plain text."
+                                            Detail="Keep plain text backups offline and delete extra copies. For a synced folder, use Save encrypted backup and store the passphrase separately."/>
+
+                                <!-- Optional: a passphrase the words require (the Monero seed offset) -->
+                                <Border Classes="inset" Padding="14,12" AutomationProperties.AutomationId="Create.PassphrasePanel">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Seed passphrase (optional)" Classes="eyebrow"/>
+                                        <c:HelpNote InfoId="Create.Passphrase.Info" Title="the seed passphrase" Summary="You’ll need both the seed and the passphrase to recover your funds."
+                                                    Detail="Store the passphrase separately. The seed alone opens a different wallet. If you lose the passphrase, you lose access to these funds."/>
+                                        <Grid ColumnDefinitions="*,10,*">
+                                            <c:SecretTextBox Grid.Column="0" Classes="mono" PlaceholderText="Passphrase" PasswordChar="●"
+                                                             AutomationProperties.AutomationId="Create.Passphrase" AutomationProperties.Name="Seed passphrase"
+                                                             Text="{Binding RealPassphrase}">
+                                                <TextBox.InnerRightContent>
+                                                    <c:RevealButton What="passphrase" AutomationProperties.AutomationId="Create.Passphrase.Reveal"/>
+                                                </TextBox.InnerRightContent>
+                                            </c:SecretTextBox>
+                                            <c:SecretTextBox Grid.Column="2" Classes="mono" PlaceholderText="Repeat the passphrase" PasswordChar="●"
+                                                             AutomationProperties.AutomationId="Create.PassphraseConfirm" AutomationProperties.Name="Repeat the seed passphrase"
+                                                             Text="{Binding RealPassphraseConfirm}">
+                                                <TextBox.InnerRightContent>
+                                                    <c:RevealButton What="passphrase" AutomationProperties.AutomationId="Create.PassphraseConfirm.Reveal"/>
+                                                </TextBox.InnerRightContent>
+                                            </c:SecretTextBox>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Import -->
+                        <StackPanel Spacing="10" IsVisible="{Binding !CreateNewReal}">
+                            <c:SecretTextBox Classes="mono" FontSize="13" PasswordChar="&#x25CF;" PlaceholderText="Enter the 25 words separated by spaces" AutomationProperties.AutomationId="Create.ImportSeed" AutomationProperties.Name="Seed to import" Text="{Binding RealMnemonic}"
+                                             AcceptsReturn="True" Height="76" TextWrapping="Wrap">
+                                <TextBox.InnerRightContent>
+                                    <c:RevealButton What="seed" VerticalAlignment="Top" Margin="0,4,0,0" AutomationProperties.AutomationId="Create.ImportSeed.Reveal"/>
+                                </TextBox.InnerRightContent>
+                            </c:SecretTextBox>
+                            <c:SecretTextBox Classes="mono" FontSize="13" PasswordChar="&#x25CF;" PlaceholderText="Seed passphrase (offset), if used" AutomationProperties.AutomationId="Create.ImportOffset" AutomationProperties.Name="Seed passphrase" Text="{Binding RealSeedOffset}">
+                                <TextBox.InnerRightContent>
+                                    <c:RevealButton What="passphrase" AutomationProperties.AutomationId="Create.ImportOffset.Reveal"/>
+                                </TextBox.InnerRightContent>
+                            </c:SecretTextBox>
+                            <c:HelpNote Classes="caution" InfoId="Create.ImportOffset.Info" Title="the passphrase of an imported seed" Summary="A missing or incorrect passphrase opens a different wallet."
+                                        Detail="Enter the original seed passphrase exactly, including spaces and capitalization. Leave this blank if the seed has no passphrase."/>
+                            <TextBlock Text="SCAN FROM" Classes="eyebrow" Margin="0,4,0,0"/>
+                            <ComboBox AutomationProperties.AutomationId="Create.RestoreMode" AutomationProperties.Name="Scan from" SelectedIndex="{Binding RestoreMode}" HorizontalAlignment="Stretch">
+                                <ComboBoxItem>Full history: finds every payment (safest, slowest)</ComboBoxItem>
+                                <ComboBoxItem>From a block height</ComboBoxItem>
+                                <ComboBoxItem>From now: only for a new seed that was never used</ComboBoxItem>
+                            </ComboBox>
+                            <TextBox Classes="mono" PlaceholderText="Block height, e.g. 3150000" AutomationProperties.AutomationId="Create.RestoreHeight" AutomationProperties.Name="Restore height" Text="{Binding RestoreHeightText}"
+                                     IsVisible="{Binding IsSpecificHeight}" HorizontalAlignment="Left" Width="280"/>
+                            <c:HelpNote InfoId="Create.ImportCheck.Info" Title="the address check" Summary="Check the address before saving."
+                                        Detail="Compare the address with your records. An incorrect seed or passphrase can produce a different address."/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ 3 · Password ============ -->
+                <Border Classes="section" IsEnabled="{Binding !Busy}" app:Entrance.Rise="210">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="Auto,12,*">
+                            <Border Classes="step"><TextBlock Text="3"/></Border>
+                            <TextBlock Grid.Column="2" Text="Vault password" Classes="h2" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,12,*">
+                            <c:SecretTextBox Grid.Column="0" PlaceholderText="Password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Create.Password" AutomationProperties.Name="Vault password" Secret="{Binding MainPassword}">
+                                <TextBox.InnerRightContent>
+                                    <c:RevealButton What="password" AutomationProperties.AutomationId="Create.Password.Reveal"/>
+                                </TextBox.InnerRightContent>
+                            </c:SecretTextBox>
+                            <c:SecretTextBox Grid.Column="2" PlaceholderText="Repeat the password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Create.PasswordConfirm" AutomationProperties.Name="Repeat the vault password" Secret="{Binding MainPasswordConfirm}">
+                                <TextBox.InnerRightContent>
+                                    <c:RevealButton What="password" AutomationProperties.AutomationId="Create.PasswordConfirm.Reveal"/>
+                                </TextBox.InnerRightContent>
+                            </c:SecretTextBox>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,12,Auto" IsVisible="{Binding StrengthLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <ProgressBar Grid.Column="0" Classes="meter" Classes.fair="{Binding StrengthIsFair}" Classes.strong="{Binding StrengthIsStrong}"
+                                         Minimum="0" Maximum="5" Value="{Binding StrengthScore}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" AutomationProperties.AutomationId="Create.Strength" Text="{Binding StrengthLabel}" Classes="caption" VerticalAlignment="Center"/>
+                        </Grid>
+                        <c:HelpNote InfoId="Create.Password.Info" Title="Vault password" Summary="There’s no password reset. Keep your seed backup."
+                                    Detail="Use a long password with unrelated words. To restore without the vault password, you need your seed and any seed passphrase you set."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ 4 · Duress (optional) ============ -->
+                <Border Classes="section" IsEnabled="{Binding !Busy}" app:Entrance.Rise="210">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="Auto,12,*,Auto">
+                            <Border Classes="step"><TextBlock Text="4"/></Border>
+                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Duress password" Classes="h2" TextWrapping="Wrap"/>
+                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Optional password for a separate decoy wallet"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="3" AutomationProperties.AutomationId="Create.EnableDuress" AutomationProperties.Name="Duress password" IsChecked="{Binding EnableDuress}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Spacing="12" IsVisible="{Binding EnableDuress}">
+                            <Grid ColumnDefinitions="*,12,*">
+                                <c:SecretTextBox Grid.Column="0" PlaceholderText="Duress password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Create.DuressPassword" AutomationProperties.Name="Duress password" Secret="{Binding DuressPassword}">
+                                    <TextBox.InnerRightContent>
+                                        <c:RevealButton What="duress password" AutomationProperties.AutomationId="Create.DuressPassword.Reveal"/>
+                                    </TextBox.InnerRightContent>
+                                </c:SecretTextBox>
+                                <c:SecretTextBox Grid.Column="2" PlaceholderText="Repeat the duress password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Create.DuressPasswordConfirm" AutomationProperties.Name="Repeat the duress password" Secret="{Binding DuressPasswordConfirm}">
+                                    <TextBox.InnerRightContent>
+                                        <c:RevealButton What="duress password" AutomationProperties.AutomationId="Create.DuressPasswordConfirm.Reveal"/>
+                                    </TextBox.InnerRightContent>
+                                </c:SecretTextBox>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="22">
+                                <RadioButton GroupName="DuressMode" AutomationProperties.AutomationId="Create.DuressMode.Generate" Content="Create a decoy" IsChecked="{Binding CreateNewDuress, Mode=TwoWay}"/>
+                                <RadioButton GroupName="DuressMode" AutomationProperties.AutomationId="Create.DuressMode.Import" Content="Use a decoy seed I have"/>
+                            </StackPanel>
+                            <StackPanel Spacing="8" IsVisible="{Binding CreateNewDuress}">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Button AutomationProperties.AutomationId="Create.GenerateDecoy" AutomationProperties.Name="Create the decoy seed" Command="{Binding GenerateDuressSeedCommand}" IsEnabled="{Binding !Busy}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <c:Icon Data="{StaticResource IconKey}" Width="16" Height="16"/>
+                                            <TextBlock Text="Create the decoy seed"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock AutomationProperties.AutomationId="Create.GeneratingDecoy" Classes="caption" Text="Creating&#x2026;" VerticalAlignment="Center"
+                                               IsVisible="{Binding GenerateDuressSeedCommand.IsRunning}"/>
+                                </StackPanel>
+                                <Border Classes="inset" Padding="12,10" IsVisible="{Binding DecoySeedOnScreen}">
+                                    <TextBlock Classes="mono" FontSize="12.5" AutomationProperties.AutomationId="Create.DecoySeed" LineHeight="20" Text="{Binding DuressMnemonic}" TextWrapping="Wrap"/>
+                                </Border>
+                                <Button HorizontalAlignment="Left" AutomationProperties.AutomationId="Create.SaveDecoyBackup" AutomationProperties.Name="Save the decoy backup" Command="{Binding DownloadDuressBackupCommand}" IsVisible="{Binding DuressSeedGenerated}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <c:Icon Data="{StaticResource IconDownload}" Width="16" Height="16"/>
+                                        <TextBlock Text="Save the decoy backup"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel Spacing="8" IsVisible="{Binding !CreateNewDuress}">
+                                <c:SecretTextBox Classes="mono" FontSize="13" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Create.DecoyImportSeed" AutomationProperties.Name="Decoy seed to import" PlaceholderText="The 25-word decoy seed" Text="{Binding DuressMnemonic}"
+                                                 AcceptsReturn="True" Height="64" TextWrapping="Wrap">
+                                    <TextBox.InnerRightContent>
+                                        <c:RevealButton What="seed" VerticalAlignment="Top" Margin="0,4,0,0" AutomationProperties.AutomationId="Create.DecoyImportSeed.Reveal"/>
+                                    </TextBox.InnerRightContent>
+                                </c:SecretTextBox>
+                                <c:SecretTextBox Classes="mono" FontSize="13" PasswordChar="&#x25CF;" PlaceholderText="Decoy seed passphrase, if used" AutomationProperties.AutomationId="Create.DecoyImportOffset" AutomationProperties.Name="Decoy seed passphrase" Text="{Binding DuressSeedOffset}">
+                                    <TextBox.InnerRightContent>
+                                        <c:RevealButton What="passphrase" AutomationProperties.AutomationId="Create.DecoyImportOffset.Reveal"/>
+                                    </TextBox.InnerRightContent>
+                                </c:SecretTextBox>
+                                <c:HelpNote InfoId="Create.DecoyImport.Info" Title="an imported decoy" Summary="Imported decoys scan from the first block."
+                                            Detail="The scan includes the decoy’s full payment history, even if the real wallet starts at a later block."/>
+                            </StackPanel>
+                            <Border Classes="callout danger" Margin="0,4,0,0">
+                                <StackPanel Spacing="6">
+                                    <CheckBox AutomationProperties.AutomationId="Create.WipeOnDuress" IsChecked="{Binding WipeRealOnDuress}">
+                                        <TextBlock Text="Erase the real wallet when the duress password is used" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    </CheckBox>
+                                    <TextBlock Foreground="{DynamicResource TextOnDanger}" Margin="30,0,0,0"
+                                               Text="Using the duress password to unlock or change a password permanently deletes the real wallet on this computer, including local restore copies. Back up the real seed elsewhere first. Do not test the duress password with this option on."/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="CreateErrorCallout" app:CloseButtons.Enabled="True" Classes="callout danger" AutomationProperties.AutomationId="Create.ErrorCallout" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <c:Icon Data="{StaticResource IconWarning}" Foreground="{DynamicResource DangerBrush}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" AutomationProperties.AutomationId="Create.Error" AutomationProperties.LiveSetting="Assertive" Text="{Binding Error}" Foreground="{DynamicResource TextOnDanger}"/>
+                    </Grid>
+                </Border>
+
+
+                <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="48"
+                        AutomationProperties.AutomationId="Create.Submit" AutomationProperties.Name="Create the vault" Command="{Binding CreateCommand}" IsEnabled="{Binding !Busy}">
+                    <StackPanel Orientation="Horizontal" Spacing="9">
+                        <c:Icon Data="{StaticResource IconShield}" Width="17" Height="17"/>
+                        <TextBlock Text="Create the vault" FontSize="15"/>
+                    </StackPanel>
+                </Button>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" Height="3"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== Backup check overlay ===== -->
+        <!-- While a sheet is open, Tab cycles through its own controls and never reaches the form under the scrim -->
+        <Border x:Name="VerifyScrim" IsVisible="{Binding ShowVerifyOverlay}" Background="{DynamicResource Scrim}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Border x:Name="VerifySheet" Classes="card solid" Width="460" Padding="28,26" Margin="0,16" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    IsEnabled="{Binding !Busy}"
+                    KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Check your backup" Classes="h2"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Enter the requested words from your written backup."/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock AutomationProperties.AutomationId="Verify.Prompt1" Text="{Binding VerifyPrompt1}" Classes="eyebrow"/>
+                        <TextBox x:Name="VerifyFirstInput" Classes="mono" AutomationProperties.AutomationId="Verify.Input1" AutomationProperties.Name="{Binding VerifyPrompt1, StringFormat='First word to check, {0}'}" Text="{Binding VerifyInput1}"/>
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                        <TextBlock AutomationProperties.AutomationId="Verify.Prompt2" Text="{Binding VerifyPrompt2}" Classes="eyebrow"/>
+                        <TextBox Classes="mono" AutomationProperties.AutomationId="Verify.Input2" AutomationProperties.Name="{Binding VerifyPrompt2, StringFormat='Second word to check, {0}'}" Text="{Binding VerifyInput2}"/>
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                        <TextBlock AutomationProperties.AutomationId="Verify.Prompt3" Text="{Binding VerifyPrompt3}" Classes="eyebrow"/>
+                        <TextBox Classes="mono" AutomationProperties.AutomationId="Verify.Input3" AutomationProperties.Name="{Binding VerifyPrompt3, StringFormat='Third word to check, {0}'}" Text="{Binding VerifyInput3}"/>
+                    </StackPanel>
+
+                    <TextBlock AutomationProperties.AutomationId="Verify.Message" AutomationProperties.LiveSetting="Assertive" Text="{Binding VerifyMessage}" Foreground="{DynamicResource DangerBrush}"
+                               FontSize="12.5" TextWrapping="Wrap"
+                               IsVisible="{Binding VerifyMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                    <Grid ColumnDefinitions="*,10,*">
+                        <Button Content="Cancel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.AutomationId="Verify.Cancel" Command="{Binding CloseVerifyCommand}"/>
+                        <Button Grid.Column="2" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                AutomationProperties.AutomationId="Verify.Submit" AutomationProperties.Name="Check" Command="{Binding VerifyRealSeedCommand}">
+                            <TextBlock Text="Check"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Border>
+
+        <!-- ===== Address confirmation for an imported seed (a required stop before sealing) ===== -->
+        <Border x:Name="AddressScrim" IsVisible="{Binding ShowAddressConfirm}" Background="{DynamicResource Scrim}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Border x:Name="AddressSheet" Classes="card solid" Width="560" Padding="28,26" Margin="0,16" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    IsEnabled="{Binding !Busy}"
+                    KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Is this the right wallet?" Classes="h2"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Compare this address with your records. An incorrect seed or passphrase can open a different wallet."/>
+                        <TextBlock Classes="caption" TextWrapping="Wrap" AutomationProperties.AutomationId="Confirm.NoChecksum"
+                                   IsVisible="{Binding ConfirmSeedHasNoChecksum}"
+                                   Text="This seed has no checksum. Check the address carefully for transcription errors."/>
+                    </StackPanel>
+
+                    <Border Classes="inset" Padding="14,12" IsVisible="{Binding HasConfirmRealAddress}">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="MAIN ADDRESS" Classes="eyebrow"/>
+                            <SelectableTextBlock AutomationProperties.AutomationId="Confirm.RealAddress" Text="{Binding ConfirmRealAddress}" Classes="mono" FontSize="12.5" LineHeight="19" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="inset" Padding="14,12" IsVisible="{Binding HasConfirmDuressAddress}">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Decoy wallet address" Classes="eyebrow"/>
+                            <SelectableTextBlock AutomationProperties.AutomationId="Confirm.DecoyAddress" Text="{Binding ConfirmDuressAddress}" Classes="mono" FontSize="12.5" LineHeight="19" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,10,*">
+                        <Button x:Name="AddressNo" Content="No, back" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.AutomationId="Confirm.No" Command="{Binding CancelAddressConfirmCommand}"/>
+                        <Button Grid.Column="2" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                AutomationProperties.AutomationId="Confirm.Yes" AutomationProperties.Name="Yes, create the vault" Command="{Binding ConfirmAddressesCommand}">
+                            <TextBlock Text="Yes, create the vault"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Border>
+
+        <!-- ===== After a folder is chosen: the question about a synced folder, and the sheet of the encrypted backup ===== -->
+        <v:EncryptedBackupSheet DataContext="{Binding Backups.Encrypted}"/>
+        <v:SyncedFolderSheet DataContext="{Binding Backups.Sync}"/>
+    </Grid>
+</UserControl>

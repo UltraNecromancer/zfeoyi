@@ -1,0 +1,871 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Xrypt.App.ViewModels"
+             xmlns:app="clr-namespace:Xrypt.App"
+             xmlns:conv="clr-namespace:Xrypt.App"
+             xmlns:c="clr-namespace:Xrypt.App.Controls"
+             xmlns:v="clr-namespace:Xrypt.App.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1080" d:DesignHeight="714"
+             x:Class="Xrypt.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.sectionIcon">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}"/>
+        </Style>
+        <Style Selector="Border.sectionIcon > c|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.result">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- Save changes waits for a change: flat with nothing to save, and its glow eases in when there is something -->
+        <Style Selector="Button.save:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
+        </Style>
+
+        <!-- The section rail next to the settings -->
+        <Style Selector="ListBox.rail">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem">
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusField}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource TabHoverBg}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:pointerover TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:selected">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:selected TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        </Style>
+        <Style Selector="ListBox.rail > ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource IonBrush}"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource FocusRing}"/>
+        </Style>
+        <!-- A dot on a section whose choices differ from the saved ones, over the top right of its icon, so the label
+             keeps its full width -->
+        <Style Selector="Ellipse.changed">
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="Height" Value="7"/>
+            <Setter Property="Margin" Value="0,-3,-4,0"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+        <!-- Sticky header -->
+        <Border Grid.Row="0" Background="{DynamicResource AppBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1">
+            <Grid MaxWidth="1040" Margin="28,18" ColumnDefinitions="*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Settings" Classes="h1"/>
+                    <c:HelpNote InfoId="Settings.Header.Info" Title="Settings" Summary="Settings apply to the entire vault."
+                                Detail="Xrypt stores preferences and sign-in attempts in settings.json and attempts.json next to the vault."/>
+                </StackPanel>
+                <!-- A plain border (no callout look), so the message can be closed like any other notice -->
+                <Border Grid.Column="1" app:CloseButtons.Enabled="True" VerticalAlignment="Center" Margin="14,0,14,0"
+                        AutomationProperties.AutomationId="Settings.SavedMessageCallout"
+                        IsVisible="{Binding SavedMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock AutomationProperties.AutomationId="Settings.SavedMessage" Text="{Binding SavedMessage}" Classes="caption" VerticalAlignment="Center"
+                               Foreground="{Binding SavedMessageOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}" MaxWidth="260" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"/>
+                </Border>
+                <!-- Choices that differ from the saved ones (immediate actions do not count) -->
+                <Border Grid.Column="2" Classes="pill warning" Margin="0,0,10,0" IsVisible="{Binding IsDirty}">
+                    <TextBlock AutomationProperties.AutomationId="Settings.Unsaved" Text="Changes not saved" AutomationProperties.LiveSetting="Polite"/>
+                </Border>
+                <Button Grid.Column="3" Classes="accent save" AutomationProperties.AutomationId="Settings.Save" AutomationProperties.Name="Save changes" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Text="Save changes"/>
+                </Button>
+                <Button Grid.Column="4" AutomationProperties.AutomationId="Settings.Close" AutomationProperties.Name="{Binding CloseName}" Command="{Binding CloseCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <c:Icon Data="{StaticResource IconClose}" Width="14" Height="14"/>
+                        <TextBlock Text="{Binding CloseLabel}"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- A change that needs a password: one field, next to Save -->
+                <Border x:Name="ConfirmPanel" Grid.Row="1" Grid.ColumnSpan="5" Classes="callout" Padding="14,10" Margin="0,14,0,0"
+                        IsVisible="{Binding SaveNeedsPassword}" AutomationProperties.AutomationId="Settings.ConfirmPanel">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <c:Icon Grid.Column="0" Data="{StaticResource IconLock}" Width="15" Height="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ConfirmReason}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,14,0"
+                                   AutomationProperties.AutomationId="Settings.ConfirmReason"/>
+                        <c:SecretTextBox Grid.Column="2" Width="270" PlaceholderText="Your password" PasswordChar="&#x25CF;" VerticalAlignment="Center"
+                                         AutomationProperties.AutomationId="Settings.ConfirmPassword" AutomationProperties.Name="Password needed to save these changes"
+                                         Secret="{Binding ConfirmPassword}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}"/>
+                            </TextBox.KeyBindings>
+                            <TextBox.InnerRightContent>
+                                <c:RevealButton What="password" AutomationProperties.AutomationId="Settings.RevealConfirm"/>
+                            </TextBox.InnerRightContent>
+                        </c:SecretTextBox>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <!-- The sections stay in place while the page scrolls (above it in the stack, first in tab order) -->
+            <Grid MaxWidth="1040" Margin="28,20,28,0" ColumnDefinitions="200,*" VerticalAlignment="Top" Panel.ZIndex="1">
+                <ListBox Grid.Column="0" Classes="rail" SelectedIndex="{Binding Section}"
+                         AutomationProperties.AutomationId="Settings.Sections" AutomationProperties.Name="Settings sections">
+                    <ListBoxItem AutomationProperties.AutomationId="Settings.Section.Backend" AutomationProperties.Name="Backend">
+                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconKey}" Width="16" Height="16" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="Backend" VerticalAlignment="Center"/>
+                            <Ellipse Grid.Column="0" Classes="changed" IsVisible="{Binding BackendDirty}" ToolTip.Tip="Unsaved changes"/>
+                        </Grid>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.AutomationId="Settings.Section.Network" AutomationProperties.Name="Network &amp; privacy">
+                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconNode}" Width="16" Height="16" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="Network &amp; privacy" VerticalAlignment="Center"/>
+                            <Ellipse Grid.Column="0" Classes="changed" IsVisible="{Binding NetworkDirty}" ToolTip.Tip="Unsaved changes"/>
+                        </Grid>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.AutomationId="Settings.Section.Security" AutomationProperties.Name="Security">
+                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconLock}" Width="16" Height="16" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="Security" VerticalAlignment="Center"/>
+                            <Ellipse Grid.Column="0" Classes="changed" IsVisible="{Binding SecurityDirty}" ToolTip.Tip="Unsaved changes"/>
+                        </Grid>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.AutomationId="Settings.Section.Companion" AutomationProperties.Name="Browser link">
+                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconBrowser}" Width="16" Height="16" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="Browser link" VerticalAlignment="Center"/>
+                            <Ellipse Grid.Column="0" Classes="changed" IsVisible="{Binding CompanionDirty}" ToolTip.Tip="Unsaved changes"/>
+                        </Grid>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.AutomationId="Settings.Section.Vault" AutomationProperties.Name="Vault &amp; backup">
+                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconShield}" Width="16" Height="16" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="Vault &amp; backup" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.AutomationId="Settings.Section.Appearance" AutomationProperties.Name="Appearance &amp; about">
+                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                            <c:Icon Grid.Column="0" Data="{StaticResource IconEye}" Width="16" Height="16" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="Appearance &amp; about" VerticalAlignment="Center"/>
+                            <Ellipse Grid.Column="0" Classes="changed" IsVisible="{Binding AppearanceDirty}" ToolTip.Tip="Unsaved changes"/>
+                        </Grid>
+                    </ListBoxItem>
+                </ListBox>
+            </Grid>
+
+            <ScrollViewer x:Name="PaneScroll">
+                <Grid MaxWidth="1040" Margin="28,20,28,36" ColumnDefinitions="224,*">
+                    <Panel Grid.Column="1">
+                        <!-- ============ Backend ============ -->
+                        <StackPanel x:Name="PaneBackend" Spacing="14" IsVisible="{Binding Section, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0}">
+                            <!-- ============ Wallet backend ============ -->
+                            <Border Classes="section" app:Entrance.Rise="70">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconKey}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Wallet backend" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.BackendCard.Info" Title="Wallet backend" Summary="Monero wallet program"
+                                                        Detail="Xrypt uses monero-wallet-rpc for Monero operations. Choose a verified copy."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+                                        <TextBox Grid.Column="0" Classes="mono" FontSize="12.5"
+                                                 PlaceholderText="Path to monero-wallet-rpc (blank for automatic detection)" AutomationProperties.AutomationId="Settings.BinaryPath" AutomationProperties.Name="Path to monero-wallet-rpc" Text="{Binding WalletRpcBinaryPath}"/>
+                                        <Button Grid.Column="2" Content="Browse…" AutomationProperties.AutomationId="Settings.Browse" AutomationProperties.Name="Browse for monero-wallet-rpc" Command="{Binding BrowseCommand}"/>
+                                        <Button Grid.Column="4" Content="Test" AutomationProperties.AutomationId="Settings.TestBinary" AutomationProperties.Name="Test monero-wallet-rpc" Command="{Binding TestBinaryCommand}" IsEnabled="{Binding !Busy}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding DefaultBinaryHint}" Classes="caption mono" TextWrapping="Wrap"/>
+                                    <TextBlock AutomationProperties.AutomationId="Settings.BinaryTestResult" AutomationProperties.LiveSetting="Polite" Text="{Binding BinaryTestResult}" Classes="result"
+                                               IsVisible="{Binding BinaryTestResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Foreground="{Binding BinaryTestOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                                    <Separator Margin="0,2"/>
+                                    <TextBlock Text="NOT INSTALLED YET?" Classes="eyebrow"/>
+                                    <v:WalletRpcSetupPanel DataContext="{Binding Setup}" InstallIsPrimary="False"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ============ Network & privacy ============ -->
+                        <StackPanel x:Name="PaneNetwork" Spacing="14" IsVisible="{Binding Section, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1}">
+                            <!-- ============ Network & privacy ============ -->
+                            <Border Classes="section" app:Entrance.Rise="140">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconNode}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Network &amp; privacy" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.NetworkCard.Info" Title="Network and privacy" Summary="Default network and node for new wallets."
+                                                        Detail="Changes to the connection route apply when a wallet reconnects. Lock and unlock the vault or select Retry."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="Default node for new wallets" Classes="eyebrow"/>
+                                    <Grid ColumnDefinitions="Auto,10,*,8,Auto">
+                                        <ComboBox Grid.Column="0" AutomationProperties.AutomationId="Settings.Network" AutomationProperties.Name="Default network" SelectedIndex="{Binding NetworkIndex}" Width="140">
+                                            <ComboBoxItem>Mainnet</ComboBoxItem>
+                                            <ComboBoxItem>Stagenet</ComboBoxItem>
+                                            <ComboBoxItem>Testnet</ComboBoxItem>
+                                        </ComboBox>
+                                        <TextBox Grid.Column="2" Classes="mono" FontSize="12.5" PlaceholderText="http://host:port" AutomationProperties.AutomationId="Settings.DefaultDaemon" AutomationProperties.Name="Default node address" Text="{Binding DefaultDaemonAddress}"/>
+                                        <Button Grid.Column="4" Content="Test" AutomationProperties.AutomationId="Settings.TestDaemon" AutomationProperties.Name="Test the node" Command="{Binding TestDaemonCommand}" IsEnabled="{Binding !Busy}"/>
+                                    </Grid>
+                                    <c:NodeComboBox x:CompileBindings="False" HorizontalAlignment="Stretch"
+                                              AutomationProperties.AutomationId="Settings.PresetNodes" AutomationProperties.Name="Public nodes"
+                                              ItemsSource="{Binding PresetNodes}" SelectedItem="{Binding SelectedPreset}"
+                                              PlaceholderText="Or choose a public node…"/>
+                                    <Border app:CloseButtons.Enabled="True" Classes="callout warning" AutomationProperties.AutomationId="Settings.PlainHttpNote" IsVisible="{Binding ShowPlainHttpNote}">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <c:Icon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                                            <TextBlock Grid.Column="1" Foreground="{DynamicResource TextOnWarning}" TextWrapping="Wrap" AutomationProperties.AutomationId="Settings.PlainHttpNote.Text"
+                                                       Text="{x:Static vm:NodeProtectionView.PlainHttpNote}"/>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock AutomationProperties.AutomationId="Settings.DaemonTestResult" AutomationProperties.LiveSetting="Polite" Text="{Binding DaemonTestResult}" Classes="result"
+                                               IsVisible="{Binding DaemonTestResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Foreground="{Binding DaemonTestOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+
+                                    <TextBlock Text="Connection" Classes="eyebrow" Margin="0,6,0,0"/>
+                                    <StackPanel Spacing="6">
+                                        <RadioButton GroupName="NetworkMode" AutomationProperties.AutomationId="Settings.ModeTor" AutomationProperties.Name="Built-in Tor"
+                                                     IsChecked="{Binding NetworkMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1}">
+                                            <StackPanel Spacing="1">
+                                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                                    <c:Icon Data="{StaticResource IconOnion}" Width="15" Height="15" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Built-in Tor (recommended)" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                                <c:HelpNote InfoId="Settings.ModeTor.Info" Title="Built-in Tor" Summary="Hide your IP address from remote nodes."
+                                                            Detail="Xrypt starts Tor and waits for it to connect before contacting remote nodes. It connects directly to local nodes."/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="NetworkMode" AutomationProperties.AutomationId="Settings.ModeProxy" AutomationProperties.Name="A SOCKS proxy of my own"
+                                                     IsChecked="{Binding NetworkMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="A SOCKS proxy of my own" FontWeight="SemiBold"/>
+                                                <c:HelpNote InfoId="Settings.ModeProxy.Info" Title="A SOCKS proxy of my own" Summary="Use an existing Tor or SOCKS proxy."
+                                                            Detail="Enter the IP address and port of a SOCKS4a proxy. Tor Browser typically uses 127.0.0.1:9150."/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="NetworkMode" AutomationProperties.AutomationId="Settings.ModeDirect" AutomationProperties.Name="Direct"
+                                                     IsChecked="{Binding NetworkMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Direct" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="The node can see your IP address."/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </StackPanel>
+
+                                    <Grid ColumnDefinitions="260,12,*" IsVisible="{Binding ProxySelected}">
+                                        <TextBox Grid.Column="0" Classes="mono" FontSize="12.5" PlaceholderText="127.0.0.1:9050" AutomationProperties.AutomationId="Settings.Proxy" AutomationProperties.Name="SOCKS proxy" Text="{Binding ProxyAddress}"/>
+                                        <c:HelpNote Grid.Column="2" VerticalAlignment="Center" InfoId="Settings.Proxy.Info" Title="SOCKS proxy" Summary="Route node requests and downloads through this proxy."
+                                                    Detail="Enter the proxy as IP address and port, for example 127.0.0.1:9150."/>
+                                    </Grid>
+
+                                    <!-- Built-in Tor: status, start and stop, which tor, install -->
+                                    <Border Classes="inset" Padding="16,14" IsVisible="{Binding TorSelected}" AutomationProperties.AutomationId="Settings.TorPanel">
+                                        <StackPanel Spacing="10">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Ellipse Grid.Column="0" Width="8" Height="8" Margin="0,0,9,0" VerticalAlignment="Center"
+                                                         Classes.pulse="{Binding Tor.IsStarting}"
+                                                         Fill="{Binding Tor.IsReady, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                                                <TextBlock Grid.Column="1" Classes="mono" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                           AutomationProperties.AutomationId="Settings.TorStatus" Text="{Binding Tor.StatusText}"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+                                                    <Button AutomationProperties.AutomationId="Settings.RestartTor" AutomationProperties.Name="Start or restart Tor"
+                                                            Command="{Binding RestartTorCommand}" IsEnabled="{Binding !Tor.IsStarting}"
+                                                            ToolTip.Tip="Start or restart Tor with saved settings">
+                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                            <c:Icon Data="{StaticResource IconRefresh}" Width="14" Height="14"/>
+                                                            <TextBlock Text="Start or restart"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Content="Stop" AutomationProperties.AutomationId="Settings.StopTor" AutomationProperties.Name="Stop Tor"
+                                                            Command="{Binding StopTorCommand}"
+                                                            ToolTip.Tip="Stop Tor and pause connections that use it"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Tor.Percent}" IsVisible="{Binding Tor.IsStarting}"/>
+                                            <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+                                                <TextBox Grid.Column="0" Classes="mono" FontSize="12.5" PlaceholderText="Path to Tor (blank for the bundled installation)"
+                                                         AutomationProperties.AutomationId="Settings.TorPath" AutomationProperties.Name="Path to tor" Text="{Binding TorBinaryPath}"/>
+                                                <Button Grid.Column="2" Content="Browse…" AutomationProperties.AutomationId="Settings.BrowseTor" AutomationProperties.Name="Browse for tor" Command="{Binding BrowseTorCommand}"/>
+                                                <Button Grid.Column="4" Content="Test" AutomationProperties.AutomationId="Settings.TestTor" AutomationProperties.Name="Test tor" Command="{Binding TestTorCommand}"/>
+                                            </Grid>
+                                            <TextBlock Text="{Binding TorBinaryHint}" Classes="caption mono" TextWrapping="Wrap"/>
+                                            <TextBlock AutomationProperties.AutomationId="Settings.TorTestResult" AutomationProperties.LiveSetting="Polite" Text="{Binding TorTestResult}" Classes="result"
+                                                       IsVisible="{Binding TorTestResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       Foreground="{Binding TorTestOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                                            <Separator Margin="0,2"/>
+                                            <v:BridgePanel DataContext="{Binding Bridges}"/>
+                                            <Separator Margin="0,2"/>
+                                            <v:TorSetupPanel DataContext="{Binding TorSetup}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ============ Price rates: the balance in a currency next to XMR (off by default) ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210" AutomationProperties.AutomationId="Settings.RatesCard">
+                                <StackPanel Spacing="12">
+                                    <!-- The switch comes first, so Tab reaches it before the "i" of its note -->
+                                    <Grid ColumnDefinitions="Auto,12,*,16,Auto">
+                                        <ToggleSwitch Grid.Column="4" OnContent="" OffContent="" VerticalAlignment="Center"
+                                                      AutomationProperties.AutomationId="Settings.FiatRates" AutomationProperties.Name="Price rates"
+                                                      IsChecked="{Binding FiatRatesEnabled}"/>
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconCoins}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Price rates" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.RatesCard.Info" Title="Price rates" Summary="Show an estimated value alongside your XMR balance."
+                                                        Detail="Available on Mainnet only. All payments use XMR."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="12" IsVisible="{Binding FiatRatesEnabled}" AutomationProperties.AutomationId="Settings.RatesOptions">
+                                        <Grid ColumnDefinitions="*,16,*">
+                                            <StackPanel Grid.Column="0" Spacing="6">
+                                                <TextBlock Text="PRICE SERVICE" Classes="eyebrow"/>
+                                                <ComboBox HorizontalAlignment="Stretch" PlaceholderText="Pick a service"
+                                                          AutomationProperties.AutomationId="Settings.FiatProvider" AutomationProperties.Name="Price service"
+                                                          ItemsSource="{Binding FiatProviderNames}" SelectedIndex="{Binding FiatProviderIndex}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Spacing="6">
+                                                <TextBlock Text="CURRENCY" Classes="eyebrow"/>
+                                                <ComboBox HorizontalAlignment="Stretch"
+                                                          AutomationProperties.AutomationId="Settings.FiatCurrency" AutomationProperties.Name="Currency"
+                                                          ItemsSource="{Binding FiatCurrencyChoices}" SelectedItem="{Binding SelectedFiatCurrency}">
+                                                    <ComboBox.Styles>
+                                                        <Style Selector="ComboBoxItem" x:DataType="vm:FiatChoice">
+                                                            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+                                                            <Setter Property="IsEnabled" Value="{Binding Available}"/>
+                                                        </Style>
+                                                    </ComboBox.Styles>
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:FiatChoice">
+                                                            <TextBlock Text="{Binding Label}"/>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Classes="caption" TextWrapping="Wrap" AutomationProperties.AutomationId="Settings.FiatProviderNote"
+                                                   Text="{Binding FiatProviderNote}"/>
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" AutomationProperties.AutomationId="Settings.FiatStatus"
+                                                   AutomationProperties.LiveSetting="Polite" Text="{Binding FiatStatus}"
+                                                   IsVisible="{Binding FiatStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+                                    <c:HelpNote AutomationProperties.AutomationId="Settings.RatesPrivacy" Title="what the price service learns"
+                                                Summary="Price updates require Tor or a SOCKS proxy."
+                                                Detail="While a wallet is open, Xrypt checks the selected service about every five minutes. The service sees the exit IP address and timing. Requests exclude wallet addresses and balances. Direct connections disable price updates."/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ============ Security ============ -->
+                        <StackPanel x:Name="PaneSecurity" Spacing="14" IsVisible="{Binding Section, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2}">
+                            <!-- ============ Security ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconLock}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Security" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.SecurityCard.Info" Title="Security" Summary="Automatic locking and local storage"
+                                                        Detail="Locking stops the wallet program and shreds temporary wallet files."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,16,*">
+                                        <StackPanel Grid.Column="0" Spacing="6">
+                                            <TextBlock Text="LOCK AFTER" Classes="eyebrow"/>
+                                            <!-- A grid, so the caption wraps in a narrow window instead of being cut off -->
+                                            <Grid ColumnDefinitions="Auto,10,*">
+                                                <!-- WholeNumberBox, so an emptied box keeps its number rather than showing a conversion error -->
+                                                <c:WholeNumberBox AutomationProperties.AutomationId="Settings.AutoLock" AutomationProperties.Name="Lock after this many minutes" Value="{Binding AutoLockMinutes}" Minimum="0" Maximum="240" Increment="1"
+                                                                  FormatString="0" Width="130"/>
+                                                <TextBlock Grid.Column="2" Text="minutes of inactivity (0 disables the timer)" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="6">
+                                            <TextBlock Text="REFRESH EACH" Classes="eyebrow"/>
+                                            <Grid ColumnDefinitions="Auto,10,*">
+                                                <c:WholeNumberBox AutomationProperties.AutomationId="Settings.AutoRefresh" AutomationProperties.Name="Refresh after this many seconds" Value="{Binding AutoRefreshSeconds}" Minimum="5" Maximum="600" Increment="5"
+                                                                  FormatString="0" Width="130"/>
+                                                <TextBlock Grid.Column="2" Text="seconds" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- In these rows the switch comes first, so Tab reaches it before the "i" of its note -->
+                                    <Grid ColumnDefinitions="*,Auto" AutomationProperties.AutomationId="Settings.SystemLockPanel">
+                                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center"
+                                                      AutomationProperties.AutomationId="Settings.LockWhenSystemLocks" AutomationProperties.Name="Lock when the system locks or goes to sleep"
+                                                      IsChecked="{Binding LockWhenSystemLocksShown}" IsEnabled="{x:Static vm:SettingsViewModel.SystemLockSupported}"/>
+                                        <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Lock when the system locks or goes to sleep" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.LockWhenSystemLocks.Info" Title="Lock when the system locks or goes to sleep"
+                                                        Summary="Lock the vault when you lock or suspend your computer."
+                                                        Detail="Enabled by default. Xrypt stops the wallet program and clears the vault key from memory when it receives a system lock or sleep notification."/>
+                                            <TextBlock Classes="caption" TextWrapping="Wrap" AutomationProperties.AutomationId="Settings.SystemLockProblem"
+                                                       Text="{x:Static vm:SettingsViewModel.SystemLockProblem}"
+                                                       IsVisible="{x:Static vm:SettingsViewModel.SystemLockFailed}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" AutomationProperties.AutomationId="Settings.SyncPanel">
+                                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center"
+                                                      AutomationProperties.AutomationId="Settings.KeepSyncProgress" AutomationProperties.Name="Remember sync progress between unlocks"
+                                                      IsChecked="{Binding KeepSyncProgress}"/>
+                                        <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Remember sync progress between unlocks" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.KeepSyncProgress.Info" Title="Remember sync progress between unlocks"
+                                                        Summary="Faster startup. Saved progress can reveal when a wallet was last open."
+                                                        Detail="Xrypt saves scan progress in an encrypted, fixed-size 128 MB file beside the vault. Each wallet resumes from its last block.&#10;&#10;Anyone who opens a wallet can estimate when it was last used. If you use a duress password, open the decoy periodically or leave this option off."/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ============ Wrong passwords (kept in attempts.json by the guard, not in settings.json) ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210" AutomationProperties.AutomationId="Settings.LockoutCard">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconKey}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Wrong passwords" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.LockoutCard.Info" Title="Wrong passwords" Summary="Failed attempts include opening Settings from the lock screen."
+                                                        Detail="After the waiting period, one attempt expires every 10 minutes. A correct password does not reset the count."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- In these rows the control comes first, so Tab reaches it before the "i" of its note -->
+                                    <Grid ColumnDefinitions="*,Auto" AutomationProperties.AutomationId="Settings.LockoutSlowdownPanel">
+                                        <ComboBox Grid.Column="1" AutomationProperties.AutomationId="Settings.Lockout.Slowdown" AutomationProperties.Name="Slow down after wrong passwords"
+                                                  SelectedIndex="{Binding LockoutSlowdown}" Width="140" VerticalAlignment="Center">
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>Standard</ComboBoxItem>
+                                            <ComboBoxItem>Strict</ComboBoxItem>
+                                        </ComboBox>
+                                        <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Slow down" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.Lockout.Slowdown.Info" Title="Slow down" Summary="Increase the delay after failed attempts."
+                                                        Detail="Standard allows three attempts before a 5-second delay. The delay doubles up to 15 minutes. Strict allows two attempts before a 30-second delay that doubles up to one hour. Repeating the same incorrect password counts once."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- Automatic destroy: off by default; switching it on asks first (DestroyConfirmView, over this screen) -->
+                                    <StackPanel AutomationProperties.AutomationId="Settings.Lockout.DestroyPanel" Spacing="10">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center"
+                                                          AutomationProperties.AutomationId="Settings.Lockout.DestroyToggle" AutomationProperties.Name="Destroy the vault after wrong passwords"
+                                                          IsChecked="{Binding LockoutDestroyOn}"/>
+                                            <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock Text="Destroy the vault after wrong passwords" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <c:HelpNote InfoId="Settings.Lockout.DestroyToggle.Info" Title="Destroy the vault after wrong passwords"
+                                                            Summary="Recovery requires the seeds or an exported backup."
+                                                            Detail="Disabled by default. This deletes the vault and all copies Xrypt manages. External backups remain intact. Disabling this option or raising the limit takes effect after 24 hours."/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="Auto,10,*" IsVisible="{Binding LockoutDestroyOn}">
+                                            <c:WholeNumberBox AutomationProperties.AutomationId="Settings.Lockout.DestroyCount" AutomationProperties.Name="Number of wrong passwords before the vault is destroyed"
+                                                              Value="{Binding LockoutDestroyCount}" Minimum="5" Maximum="100" Increment="1" FormatString="0" Width="130"/>
+                                            <TextBlock Grid.Column="2" Text="failed attempts (5 to 100)" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" AutomationProperties.AutomationId="Settings.LockoutPendingPanel" IsVisible="{Binding HasLockoutPending}">
+                                        <TextBlock AutomationProperties.AutomationId="Settings.Lockout.Pending" AutomationProperties.LiveSetting="Polite" Text="{Binding LockoutPendingText}"
+                                                   Classes="caption" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                        <Button Grid.Column="1" Content="Cancel" AutomationProperties.AutomationId="Settings.Lockout.CancelPending" AutomationProperties.Name="Cancel the pending change"
+                                                Command="{Binding CancelLockoutPendingCommand}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <c:HelpNote InfoId="Settings.LockoutLimit.Info" Title="copies of the vault file"
+                                                Summary="Use a strong password to protect copies of the vault."
+                                                Detail="Attempt limits apply inside Xrypt. Someone with a copy of the vault can try passwords offline."/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ============ Enhanced Security (Windows; off by default) ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210" AutomationProperties.AutomationId="Settings.EnhancedCard">
+                                <StackPanel Spacing="12">
+                                    <!-- The switch comes first, so Tab reaches it before the "i" of its note -->
+                                    <Grid ColumnDefinitions="Auto,12,*,16,Auto">
+                                        <ToggleSwitch Grid.Column="4" OnContent="" OffContent="" VerticalAlignment="Center"
+                                                      AutomationProperties.AutomationId="Settings.EnhancedSecurity" AutomationProperties.Name="Enhanced Security"
+                                                      IsChecked="{Binding EnhancedSecurity}" IsEnabled="{Binding EnhancedSecuritySupported}"/>
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconShield}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Enhanced Security" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.EnhancedCard.Info" Title="Enhanced Security" Summary="Restrict screen capture and remote control."
+                                                        Detail="Enhanced Security blocks supported screen capture tools, including Recall and screen sharing. It restricts simulated input, accessibility access and other programs’ access to wallet memory. Xrypt also checks that the desktop is visible before starting."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- Switched off while saved as on: Save needs the password first, in the field next to it -->
+                                    <StackPanel Spacing="6" IsVisible="{Binding EnhancedOffNeedsPassword}" AutomationProperties.AutomationId="Settings.EnhancedOffPanel">
+                                        <Border app:CloseButtons.Enabled="True" AutomationProperties.AutomationId="Settings.EnhancedOffNote">
+                                            <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+                                                       Text="Enter your password next to Save changes to turn this off."/>
+                                        </Border>
+                                    </StackPanel>
+                                    <Border app:CloseButtons.Enabled="True" Classes="callout warning">
+                                        <TextBlock Foreground="{DynamicResource TextOnWarning}" TextWrapping="Wrap"
+                                                   Text="Screen readers, voice control, password manager auto-type and remote access may stop working. Enhanced Security cannot protect an infected computer."/>
+                                    </Border>
+                                    <c:HelpNote InfoId="Settings.EnhancedApply.Info" Title="turning on Enhanced Security" IsVisible="{Binding EnhancedSecuritySupported}"
+                                                Summary="Confirm after saving."
+                                                Detail="Click to confirm after saving. If the confirmation times out, Enhanced Security turns off again. Restart Xrypt to include menus and lists."/>
+                                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !EnhancedSecuritySupported}"
+                                               Text="Offered on Windows."/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ============ Browser link ============ -->
+                        <StackPanel x:Name="PaneCompanion" Spacing="14" IsVisible="{Binding Section, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=3}">
+                                    <!-- ============ Browser link ============ -->
+                            <Border Classes="section" app:Entrance.Rise="70" AutomationProperties.AutomationId="Settings.CompanionCard">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconBrowser}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Browser link" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.CompanionCard.Info" Title="Browser link" Summary="Review browser payment requests in Xrypt."
+                                                        Detail="Connect the Browser Link extension in Chrome or Firefox. It can check whether Xrypt is unlocked, request a fresh address and open payment requests in Send. Confirm payments in Xrypt. The extension has no access to seeds, keys or balances."/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Each browser: the state as a pill and other details next to it; Connect and Disconnect act immediately -->
+                                    <StackPanel Spacing="8" IsVisible="{Binding CanConnectBrowsers}">
+                                        <Grid ColumnDefinitions="84,Auto,*,Auto" MinHeight="36">
+                                            <TextBlock Grid.Column="0" Text="Chrome" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="pill" Classes.success="{Binding ChromeConnected}" Classes.danger="{Binding ChromeElsewhere}">
+                                                <TextBlock AutomationProperties.AutomationId="Settings.ChromeState" Text="{Binding ChromeState}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" AutomationProperties.AutomationId="Settings.ChromeStatus" Text="{Binding ChromeStatus}" Classes="caption"
+                                                       TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0"
+                                                       IsVisible="{Binding ChromeStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       Foreground="{Binding ChromeElsewhere, Converter={x:Static conv:BoolToBrushConverter.ErrorMuted}}"/>
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <Button Content="Connect" AutomationProperties.AutomationId="Settings.ConnectChrome" AutomationProperties.Name="Connect Chrome"
+                                                        Command="{Binding ConnectBrowserCommand}" CommandParameter="chrome" IsVisible="{Binding !ChromeConnected}"/>
+                                                <Button Content="Disconnect" AutomationProperties.AutomationId="Settings.DisconnectChrome" AutomationProperties.Name="Disconnect Chrome"
+                                                        Command="{Binding DisconnectBrowserCommand}" CommandParameter="chrome" IsVisible="{Binding ChromeCanDisconnect}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="84,Auto,*,Auto" MinHeight="36">
+                                            <TextBlock Grid.Column="0" Text="Firefox" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="pill" Classes.success="{Binding FirefoxConnected}" Classes.danger="{Binding FirefoxElsewhere}">
+                                                <TextBlock AutomationProperties.AutomationId="Settings.FirefoxState" Text="{Binding FirefoxState}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" AutomationProperties.AutomationId="Settings.FirefoxStatus" Text="{Binding FirefoxStatus}" Classes="caption"
+                                                       TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0"
+                                                       IsVisible="{Binding FirefoxStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       Foreground="{Binding FirefoxElsewhere, Converter={x:Static conv:BoolToBrushConverter.ErrorMuted}}"/>
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <Button Content="Connect" AutomationProperties.AutomationId="Settings.ConnectFirefox" AutomationProperties.Name="Connect Firefox"
+                                                        Command="{Binding ConnectBrowserCommand}" CommandParameter="firefox" IsVisible="{Binding !FirefoxConnected}"/>
+                                                <Button Content="Disconnect" AutomationProperties.AutomationId="Settings.DisconnectFirefox" AutomationProperties.Name="Disconnect Firefox"
+                                                        Command="{Binding DisconnectBrowserCommand}" CommandParameter="firefox" IsVisible="{Binding FirefoxCanDisconnect}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <Separator Margin="0,2"/>
+                                    <!-- The switch comes first, so Tab reaches it before the "i" of its note -->
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center"
+                                                      AutomationProperties.AutomationId="Settings.CompanionSiteNames" AutomationProperties.Name="Use the site name for browser addresses"
+                                                      IsChecked="{Binding CompanionSavesSiteNames}"/>
+                                        <StackPanel Spacing="2" Margin="0,0,16,0">
+                                            <TextBlock Text="Use the site name for browser addresses" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.CompanionSiteNames.Info" Title="Name browser addresses after the site"
+                                                        Summary="Leave off to label all such addresses “Browser”."
+                                                        Detail="Site names can reveal which sites you use. Turn this off to omit them from new address labels."/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Separator Margin="0,2" IsVisible="{Binding LinksSupported}"/>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding LinksSupported}">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="Open monero: links in Xrypt" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock AutomationProperties.AutomationId="Settings.LinksStatus" Text="{Binding LinksStatus}" Classes="caption" TextWrapping="Wrap"
+                                                       IsVisible="{Binding LinksStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       Foreground="{Binding LinksElsewhere, Converter={x:Static conv:BoolToBrushConverter.ErrorMuted}}"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Classes="pill" Classes.success="{Binding LinksRegistered}" Classes.danger="{Binding LinksElsewhere}" Margin="12,0">
+                                            <TextBlock AutomationProperties.AutomationId="Settings.LinksState" Text="{Binding LinksState}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Button Content="Open them in Xrypt" AutomationProperties.AutomationId="Settings.RegisterLinks" AutomationProperties.Name="Open them in Xrypt (monero: links)"
+                                                    Command="{Binding RegisterLinksCommand}" IsVisible="{Binding !LinksRegistered}"/>
+                                            <Button Content="Stop" AutomationProperties.AutomationId="Settings.UnregisterLinks" AutomationProperties.Name="Stop opening monero: links with Xrypt"
+                                                    Command="{Binding UnregisterLinksCommand}" IsVisible="{Binding LinksCanStop}"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !CanConnectBrowsers}"
+                                               Text="Browser integration requires an installed or downloaded build."/>
+                                    <TextBlock AutomationProperties.AutomationId="Settings.CompanionResult" AutomationProperties.LiveSetting="Polite" Text="{Binding CompanionResult}" Classes="result"
+                                               IsVisible="{Binding CompanionResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Foreground="{Binding CompanionOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ============ Vault & Backup ============ -->
+                        <StackPanel x:Name="PaneVault" Spacing="14" IsVisible="{Binding Section, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=4}">
+                                    <!-- ============ This wallet (only with a vault) ============ -->
+                            <Border Classes="section" app:Entrance.Rise="70" IsVisible="{Binding VaultExists}">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconShield}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Vault password" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.VaultPasswordCard.Info" Title="Vault password" Summary="Update the password for all wallets it unlocks."
+                                                        Detail="Changing the password preserves your seeds. To edit a wallet name or node, open Manage wallet."/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="CHANGE PASSWORD" Classes="eyebrow"/>
+                                    <!-- The eye in a field reveals its input; a mouse click on it keeps the typing in the field -->
+                                    <c:SecretTextBox PlaceholderText="Current password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Settings.CurrentPassword" AutomationProperties.Name="Current password"
+                                                     Secret="{Binding CurrentPassword}">
+                                        <TextBox.InnerRightContent>
+                                            <c:RevealButton What="current password" AutomationProperties.AutomationId="Settings.RevealCurrent"/>
+                                        </TextBox.InnerRightContent>
+                                    </c:SecretTextBox>
+                                    <Grid ColumnDefinitions="*,12,*">
+                                        <c:SecretTextBox Grid.Column="0" PlaceholderText="New password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Settings.NewPassword" AutomationProperties.Name="New password"
+                                                         Secret="{Binding NewPassword}">
+                                            <TextBox.InnerRightContent>
+                                                <c:RevealButton What="new password" AutomationProperties.AutomationId="Settings.RevealNew"/>
+                                            </TextBox.InnerRightContent>
+                                        </c:SecretTextBox>
+                                        <c:SecretTextBox Grid.Column="2" PlaceholderText="Repeat new password" PasswordChar="&#x25CF;" AutomationProperties.AutomationId="Settings.NewPasswordConfirm" AutomationProperties.Name="Repeat new password"
+                                                         Secret="{Binding NewPasswordConfirm}">
+                                            <TextBox.InnerRightContent>
+                                                <c:RevealButton What="confirmed password" AutomationProperties.AutomationId="Settings.RevealNewConfirm"/>
+                                            </TextBox.InnerRightContent>
+                                        </c:SecretTextBox>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,12,Auto,12,Auto">
+                                        <ProgressBar Grid.Column="0" Classes="meter" Classes.fair="{Binding NewPasswordIsFair}" Classes.strong="{Binding NewPasswordIsStrong}"
+                                                     Minimum="0" Maximum="5" Value="{Binding NewPasswordScore}" VerticalAlignment="Center"
+                                                     IsVisible="{Binding NewPasswordStrength, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <TextBlock Grid.Column="2" AutomationProperties.AutomationId="Settings.NewPasswordStrength" Text="{Binding NewPasswordStrength}" Classes="caption" VerticalAlignment="Center"
+                                                   IsVisible="{Binding NewPasswordStrength, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <Button Grid.Column="4" Content="Change password" AutomationProperties.AutomationId="Settings.ChangePassword" Command="{Binding ChangePasswordCommand}" IsEnabled="{Binding !Busy}"/>
+                                    </Grid>
+                                    <TextBlock AutomationProperties.AutomationId="Settings.ChangePasswordResult" AutomationProperties.LiveSetting="Polite" Text="{Binding ChangePasswordResult}" Classes="result"
+                                               IsVisible="{Binding ChangePasswordResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Foreground="{Binding ChangePasswordOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ============ Backup ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconDownload}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Encrypted vault backup" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.BackupCard.Info" Title="Encrypted vault backup" Summary="Keep backups private, especially if you use a duress password."
+                                                        Detail="The backup is a password-protected copy of wallets.dat. Older backups can still contain wallets erased by a duress wipe.&#10;&#10;Lock the vault before restoring. Xrypt keeps the previous vault beside the restored copy. A duress wipe also removes these local copies."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button AutomationProperties.AutomationId="Settings.ExportVault" AutomationProperties.Name="Export backup" Command="{Binding ExportVaultCommand}" IsEnabled="{Binding VaultExists}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <c:Icon Data="{StaticResource IconDownload}" Width="16" Height="16"/>
+                                                <TextBlock Text="Export backup…"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button AutomationProperties.AutomationId="Settings.RestoreVault" AutomationProperties.Name="Restore from backup" Command="{Binding RestoreVaultCommand}" IsEnabled="{Binding CanRestoreVault}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <c:Icon Data="{StaticResource IconRefresh}" Width="16" Height="16"/>
+                                                <TextBlock Text="Restore from backup…"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock AutomationProperties.AutomationId="Settings.BackupResult" AutomationProperties.LiveSetting="Polite" Text="{Binding BackupResult}" Classes="result"
+                                               IsVisible="{Binding BackupResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Foreground="{Binding BackupOk, Converter={x:Static conv:BoolToBrushConverter.OkWarn}}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ============ Appearance & About ============ -->
+                        <StackPanel x:Name="PaneAppearance" Spacing="14" IsVisible="{Binding Section, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=5}">
+                            <!-- ============ Appearance ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210" AutomationProperties.AutomationId="Settings.AppearanceCard">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,12,*">
+                                        <Border Classes="sectionIcon"><c:Icon Data="{StaticResource IconEye}"/></Border>
+                                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Appearance" Classes="h2" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.AppearanceCard.Info" Title="Appearance" Summary="One theme for the entire vault."
+                                                        Detail="Save changes to apply the theme to all wallets and profiles."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="6">
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeDark" AutomationProperties.Name="Dark"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Dark" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Dark blue (default)"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeLight" AutomationProperties.Name="Light"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Light" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Light background with dark text"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeMonero" AutomationProperties.Name="Monero"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=3}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Monero" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Black with orange accents"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeDreamland" AutomationProperties.Name="Dreamland"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=4}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Dreamland" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Purple and blue"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeRegal" AutomationProperties.Name="Regal"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=5}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Regal" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="White with gold accents"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeSinister" AutomationProperties.Name="Sinister"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=6}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Sinister" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Black with gold accents"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="Theme" AutomationProperties.AutomationId="Settings.ThemeSystem" AutomationProperties.Name="Follow the system"
+                                                     IsChecked="{Binding ThemeMode, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="Follow the system" FontWeight="SemiBold"/>
+                                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Follow the system theme"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </StackPanel>
+                                    <Rectangle Height="1" Fill="{DynamicResource BorderSubtle}"/>
+                                    <!-- The switch comes first, so Tab reaches it before the "i" of its note -->
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"
+                                                      AutomationProperties.AutomationId="Settings.HistoryDetailed" AutomationProperties.Name="Detailed history"
+                                                      IsChecked="{Binding HistoryDetailed}"/>
+                                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Detailed history" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <c:HelpNote InfoId="Settings.HistoryDetailed.Info" Title="Detailed history" Summary="Show a running balance in History."
+                                                        Detail="Ledger columns include date, labels, amounts received and sent, and the running balance. The standard view shows two lines per payment."/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ============ Folders and about ============ -->
+                            <Border Classes="section" app:Entrance.Rise="210">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="4">
+                                        <c:NamedTextBlock Classes="h2" AutomationProperties.AutomationId="Settings.AppVersion">
+                                            <Run Text="Xrypt"/><Run Text="  " FontSize="12"/><Run Text="{Binding AppVersion}" FontSize="12" FontWeight="Normal" Foreground="{DynamicResource TextTertiary}"/>
+                                        </c:NamedTextBlock>
+                                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Unaudited beta · BSD 3-Clause"/>
+                                        <!-- Where the buttons beside leave too little room (a narrow window), the address goes on
+                                             a line of its own and wraps there, rather than running under the buttons -->
+                                        <WrapPanel Orientation="Horizontal" ItemSpacing="6">
+                                            <TextBlock Classes="caption" VerticalAlignment="Center" Text="Official source:"/>
+                                            <c:NamedTextBlock Classes="caption mono" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding OfficialSourceText}"
+                                                              AutomationProperties.AutomationId="Settings.OfficialSourceText"/>
+                                        </WrapPanel>
+                                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Use the official repository for downloads."/>
+                                        <!-- Check for updates: one question to GitHub, only when pressed -->
+                                        <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" Margin="0,6,0,0">
+                                            <Button Classes="ghost" AutomationProperties.AutomationId="Settings.CheckUpdates" AutomationProperties.Name="Check for updates" Command="{Binding CheckForUpdatesCommand}"
+                                                    ToolTip.Tip="Check GitHub for a newer version using the current connection. Updates install manually.">
+                                                <TextBlock Text="Check for updates"/>
+                                            </Button>
+                                            <Button Classes="ghost" IsVisible="{Binding UpdateAvailable}" AutomationProperties.AutomationId="Settings.ReleasePage"
+                                                    AutomationProperties.Name="Open the release page" Command="{Binding OpenReleasePageCommand}" ToolTip.Tip="View releases in your browser">
+                                                <TextBlock Text="Release page"/>
+                                            </Button>
+                                        </WrapPanel>
+                                        <TextBlock Classes="caption" TextWrapping="Wrap" AutomationProperties.AutomationId="Settings.UpdateText" AutomationProperties.LiveSetting="Polite"
+                                                   Text="{Binding UpdateText}" IsVisible="{Binding UpdateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button Classes="ghost" AutomationProperties.AutomationId="Settings.OfficialSource" AutomationProperties.Name="Open the official page" Command="{Binding OpenOfficialSourceCommand}" ToolTip.Tip="View the source on GitHub">
+                                            <TextBlock Text="Official page"/>
+                                        </Button>
+                                        <Button Classes="ghost" AutomationProperties.AutomationId="Settings.DataFolder" AutomationProperties.Name="Open data folder" Command="{Binding OpenDataFolderCommand}" ToolTip.Tip="wallets.dat and settings.json">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <c:Icon Data="{StaticResource IconFolder}" Width="16" Height="16"/>
+                                                <TextBlock Text="Data folder"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="ghost" AutomationProperties.AutomationId="Settings.LogsFolder" AutomationProperties.Name="Open logs folder" Command="{Binding OpenLogsFolderCommand}" ToolTip.Tip="Open the diagnostic logs folder">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <c:Icon Data="{StaticResource IconFolder}" Width="16" Height="16"/>
+                                                <TextBlock Text="Logs"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Panel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Switching on automatic destroy: the question, over the whole screen -->
+        <v:DestroyConfirmView Grid.RowSpan="2" DataContext="{Binding DestroyConfirm}"/>
+    </Grid>
+</UserControl>
